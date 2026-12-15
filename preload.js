@@ -1,0 +1,17 @@
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+contextBridge.exposeInMainWorld('api', {
+  openFile: () => ipcRenderer.invoke('open-file'),
+  pickSavePath: (name) => ipcRenderer.invoke('pick-save-path', name),
+  saveFile: (o) => ipcRenderer.invoke('save-file', o),
+  setEditorDirty: (v) => ipcRenderer.send('editor-dirty', !!v),
+  getPathForFile: (f) => { try { return webUtils.getPathForFile(f); } catch { return null; } },
+  setDirty: (v) => ipcRenderer.send('set-dirty', !!v),
+  openEditor: (o) => ipcRenderer.invoke('open-editor', o),
+  getInit: () => ipcRenderer.invoke('editor-init'),
+  savePlayer: (o) => ipcRenderer.invoke('editor-save', o),
+  closeSelf: () => ipcRenderer.send('close-self'),
+  onPlayerSaved: (cb) => ipcRenderer.on('player-saved', (_e, d) => cb(d)),
+  onConfirmClose: (cb) => ipcRenderer.on('confirm-close', (_e, d) => cb(d)),
+  closeConfirmed: () => ipcRenderer.send('close-confirmed'),
+  setTheme: (t) => ipcRenderer.send('set-theme', String(t))
+});

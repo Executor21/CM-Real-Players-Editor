@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Player</title>
+<link rel="icon" type="image/png" href="icon.png">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('rpe-theme') === 'light' ? 'light' : 'dark'; } catch (e) {}</script>
+<link rel="stylesheet" href="common.css">
+<style>
+  /* CM Scout layout (panels, small tabs, "Label: value" columns) in the colours of CM Database Tool */
+  :root { --font:'Segoe UI',Tahoma,Arial,sans-serif; }
+  html, body { font:12px var(--font); overflow:hidden; }
+  body { display:flex; flex-direction:column; }
+  .pwin { flex:1; min-height:0; display:flex; flex-direction:column; padding:8px 10px 0; }
+  button { font:12px var(--font); }
+
+  .ppanel { border:1px solid var(--line); background:var(--panel); text-align:center; border-radius:10px; flex:none; }
+  .ppanel.big { position:relative; font-size:21px; font-weight:700; padding:16px 120px 7px; margin-bottom:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ppanel.big .presets { position:absolute; top:6px; right:8px; display:flex; gap:4px; }
+  .ppanel.big .tag { position:absolute; top:6px; left:10px; font:600 10.5px var(--font); color:var(--muted); letter-spacing:.4px; }
+  .ppanel.mid { font-size:13px; font-weight:600; padding:5px 8px; margin-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:var(--panel-2); }
+  .ppanel.pos { font-size:14px; font-weight:700; padding:5px 0; margin-top:6px; background:var(--panel-2); }
+  .ppanel.pos.bad { color:var(--bad); border-color:var(--bad-line); }
+
+  .ptabs { display:flex; gap:2px; margin-left:6px; flex:none; }
+  .ptab { padding:4px 12px 3px; cursor:pointer; border:1px solid transparent; border-bottom:none; border-radius:8px 8px 0 0; position:relative; top:1px; user-select:none; color:var(--muted); }
+  .ptab:hover:not(.active) { color:var(--text); background:var(--hover); }
+  .ptab.active { background:var(--panel); border-color:var(--line); color:var(--text); box-shadow: inset 0 2px 0 var(--accent); }
+  .ptab .dot { display:none; width:6px; height:6px; border-radius:50%; background:var(--bad); margin-left:5px; vertical-align:middle; }
+  .ptab.err .dot { display:inline-block; }
+  .pbody { flex:1; min-height:0; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:0 10px 10px 10px; padding:10px 14px; font-size:12px; }
+  .ppane { display:none; } .ppane.active { display:block; }
+
+  /* attribute columns */
+  .pcols { display:flex; gap:20px; }
+  .pcol { flex:1; min-width:0; }
+  .pk { display:grid; grid-template-columns:minmax(0,1fr) 42px; column-gap:6px; align-items:center; height:20px; white-space:nowrap; border-radius:5px; padding-left:3px; }
+  .pk.gap { height:10px; }
+  .pk.head { height:22px; } .pk.head b { color:var(--accent); }
+  .pk label { overflow:hidden; text-overflow:ellipsis; cursor:default; }
+  .pk input { width:42px; height:18px; padding:0 4px; text-align:right; font:600 12px var(--font); font-variant-numeric:tabular-nums; border:1px solid transparent; border-radius:5px; background:transparent; color:var(--text); box-shadow:none; }
+  .pk input:hover { border-color:var(--line); }
+  .pk input:focus { border-color:var(--accent); background:var(--field); box-shadow:none; }
+  .pk:hover { background:var(--hover); }
+  .pk input.unknown { color:var(--muted); font-weight:400; }
+  .pk input.v-lo { color:var(--bad); } .pk input.v-mid { color:var(--text); } .pk input.v-hi { color:var(--good); } .pk input.v-top { color:var(--accent-2); }
+  input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+  .note { margin-top:10px; color:var(--muted); font-size:11px; }
+  .setall { display:flex; gap:4px; align-items:center; justify-content:flex-end; margin:-2px 0 6px; color:var(--muted); font-size:11px; }
+  .setall button { padding:0 7px; height:19px; border-radius:5px; font-size:11px; }
+
+  /* details form */
+  fieldset { border:1px solid var(--line); border-radius:10px; margin:0 0 9px 0; padding:4px 10px 7px; min-width:0; }
+  legend { padding:0 5px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.5px; font-size:10.5px; }
+  .fgrid { display:grid; grid-template-columns:1fr 1fr; gap:0 18px; }
+  .frow { display:flex; align-items:center; gap:6px; height:25px; }
+  .frow > label { width:112px; flex:none; display:flex; align-items:center; gap:3px; white-space:nowrap; }
+  .frow input { flex:1; min-width:0; height:21px; padding:1px 6px; font:12px var(--font); border-radius:6px; background:var(--panel-2); }
+  .frow input:focus { box-shadow:0 0 0 2px var(--sel); }
+  .frow input[type=number] { flex:none; width:70px; text-align:right; }
+  .frow input:disabled { opacity:.6; }
+  .frow .hint { color:var(--muted); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .help { display:inline-grid; place-items:center; width:13px; height:13px; border-radius:50%; background:var(--info-bg); color:var(--accent); font:700 9px var(--font); cursor:help; flex:none; border:1px solid var(--info-line); }
+  input.bad { border-color:var(--bad) !important; background:var(--bad-bg) !important; }
+  .pk input.bad { color:var(--bad); }
+  .warnbox { margin-top:4px; color:var(--warn); font-size:11.5px; line-height:1.5; white-space:pre-line; }
+
+  /* positions */
+  .poscols { display:grid; grid-template-columns:1fr 1fr; gap:0 26px; max-width:440px; }
+
+  /* profile bar */
+  .profbar { display:flex; align-items:center; gap:6px; margin:-2px 0 8px; flex:none; }
+  .plbl { color:var(--muted); }
+  .seg { display:flex; border:1px solid var(--line); border-radius:7px; overflow:hidden; }
+  .seg button { min-width:30px; height:22px; padding:0 7px; border:0; border-right:1px solid var(--line); border-radius:0; background:var(--panel-2); color:var(--text); }
+  .seg button:last-child { border-right:0; }
+  .seg button:hover:not(:disabled) { background:var(--hover); color:var(--accent); }
+  .seg button.on { background:var(--grad); color:var(--grad-text); font-weight:700; }
+  .seg button:disabled { color:var(--muted); opacity:.45; }
+  .flex { flex:1; }
+  .chk { display:flex; align-items:center; gap:5px; white-space:nowrap; cursor:pointer; }
+  .chk input { margin:0; width:14px; height:14px; accent-color:var(--accent-2); }
+  .badge { display:inline-block; padding:2px 9px; border-radius:99px; background:var(--grad); color:var(--grad-text); font:700 11px var(--font); }
+  .navy { height:22px; padding:0 10px; border-radius:7px; background:var(--grad); border:0; color:var(--grad-text); font-weight:700; }
+  .navy:hover { filter:brightness(1.1); }
+
+  .dlgButtons { display:flex; align-items:center; gap:8px; padding:9px 10px; flex:none; }
+  .msg { flex:1; font-size:12px; font-weight:600; color:var(--good); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .msg.err { color:var(--bad); }
+  button.btn { min-width:80px; padding:4px 13px; border-radius:8px; }
+  button.btn.def { background:var(--grad); border-color:transparent; color:var(--grad-text); font-weight:700; }
+  button.btn.def:hover { filter:brightness(1.1); }
+
+  /* in-app dialog (unsaved changes) */
+  .dlg-bg { position:fixed; inset:0; background:var(--overlay); display:none; place-items:center; z-index:20; backdrop-filter:blur(2px); }
+  .dlg-bg.show { display:grid; }
+  .dlg { width:400px; background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); overflow:hidden; }
+  .dlg .dt { padding:12px 16px 0; font-weight:700; font-size:14px; }
+  .dlg .db { padding:10px 16px 6px; display:flex; gap:12px; line-height:1.5; white-space:pre-line; color:var(--muted); }
+  .dlg .db .ico { flex:none; width:30px; height:30px; border-radius:50%; background:var(--warn-bg); border:1px solid var(--warn-line); color:var(--warn); font:700 17px/28px var(--font); text-align:center; }
+  .dlg .df { display:flex; justify-content:flex-end; gap:6px; padding:10px 14px 14px; }
+
+  #tip { position:fixed; z-index:9; max-width:340px; padding:7px 10px; background:var(--panel-2); border:1px solid var(--line); border-radius:8px; box-shadow:var(--shadow); font:11.5px/1.45 var(--font); color:var(--text); pointer-events:none; display:none; white-space:pre-line; }
+</style>
+</head>
+<body>
+<div class="pwin">
+  <div class="ppanel big"><span class="tag" id="tag">NEW PLAYER</span><span id="caption">New Player</span>
+    <span class="presets"><span class="badge" id="profBadge">-</span></span></div>
+  <div class="ppanel mid" id="line"></div>
+  <div class="profbar">
+    <span class="plbl">Profile:</span>
+    <div class="seg" id="roles"></div>
+    <span class="plbl">Side:</span>
+    <div class="seg" id="sides"><button data-side="R" data-tip="Right">R</button><button data-side="L" data-tip="Left">L</button><button data-side="C" data-tip="Centre">C</button></div>
+    <div class="seg"><button id="frBtn" data-tip="Free Role">FR</button></div>
+    <span class="flex"></span>
+    <label class="chk" data-tip="AUTO ATTRIBUTES – the 42 attributes and the 8 mental bytes are made from the profile, Entry CA and PA, using the averages of the 3734 real players of the 0.8.0 list.\nWhile it is on, Attr CA follows Entry CA and every change of profile, Entry CA or PA remakes them.\nEditing an attribute yourself turns it off."><input type="checkbox" id="autoChk"> Auto attributes</label>
+    <button class="navy" id="bRoll" data-tip="Make a new set of attributes for this profile, Entry CA and PA (another random variation) and turn Auto attributes on.">Generate</button>
+  </div>
+
+  <div class="ptabs" id="tabs">
+    <div class="ptab active" data-tab="details">Details<span class="dot"></span></div>
+    <div class="ptab" data-tab="profile">Profile<span class="dot"></span></div>
+    <div class="ptab" data-tab="hidden">Hidden<span class="dot"></span></div>
+    <div class="ptab" data-tab="positions">Positions<span class="dot"></span></div>
+  </div>
+  <div class="pbody">
+    <div class="ppane active" id="pane-details">
+      <div class="fgrid">
+        <fieldset><legend>Name</legend>
+          <div class="frow"><label for="f_first">First Name:</label><input type="text" id="f_first" maxlength="50"></div>
+          <div class="frow"><label for="f_second">Second Name:</label><input type="text" id="f_second" maxlength="50"></div>
+          <div class="frow"><label for="f_common">Common Name:<span class="help" data-tip="The name the game shows when it is set (e.g. Ronaldinho).\nThe game needs a Second Name or a Common Name – a First Name alone is rejected.">?</span></label><input type="text" id="f_common" maxlength="50"></div>
+        </fieldset>
+        <fieldset><legend>Entry</legend>
+          <div class="frow"><label for="f_entry">Entry Year:<span class="help" data-tip="Start year of the season in which he joins (2004 = season 2004/05).\nHe joins only when that season is later than the season the game started in. If no club has room he can still join in the 2 seasons after it.\nAllowed: 2002–3000.">?</span></label><input type="number" id="f_entry" min="2002" max="3000"><span class="hint" id="h_entry"></span></div>
+          <div class="frow"><label for="f_born">Date of Birth:<span class="help" data-tip="Format DD-MM-YYYY (also accepts / or .).\nSaved in the file as YYYY-MM-DD, which is what the game reads. Year 1900–2100.\nTogether with the names it identifies the player in save games.">?</span></label><input type="text" id="f_born" placeholder="DD-MM-YYYY" maxlength="10"><span class="hint" id="h_age"></span></div>
+          <div class="frow"><label for="f_id">ID:<span class="help" data-tip="Row number in the file. The game requires IDs 0, 1, 2… in order, so the editor renumbers all IDs when it saves.">?</span></label><input type="number" id="f_id" min="0"></div>
+        </fieldset>
+        <fieldset><legend>Nationality</legend>
+          <div class="frow"><label for="f_nation">Nation:<span class="help" data-tip="Must match a nation name of the game (or of real_player_nations.tsv).\nIf the game cannot find his nation, it skips him – he never joins.">?</span></label><input type="text" id="f_nation" list="dlNations" maxlength="50"></div>
+          <div class="frow"><label for="f_nation2">Second Nation:<span class="help" data-tip="Optional. Leave empty for none.">?</span></label><input type="text" id="f_nation2" list="dlNations" maxlength="50"></div>
+        </fieldset>
+        <fieldset><legend>First Club</legend>
+          <div class="frow"><label for="f_club">Club:<span class="help" data-tip="Long name of his first club, matched together with the Club Nation (also against the other names in real_player_clubs.tsv).\nIf the club is missing or its squad is full, he goes to a club of his own nation whose reputation is nearest to Entry CA × 50.">?</span></label><input type="text" id="f_club" list="dlClubs" maxlength="50"></div>
+          <div class="frow"><label for="f_club_nation">Club Nation:<span class="help" data-tip="The nation of his first club.">?</span></label><input type="text" id="f_club_nation" list="dlNations" maxlength="50"></div>
+        </fieldset>
+      </div>
+      <fieldset><legend>Ability (1–200)</legend>
+        <div class="fgrid">
+          <div class="frow"><label for="f_entry_ca">Entry CA:<span class="help" data-tip="ENTRY CA – his Current Ability on the day he joins.\nThe game uses it as his starting CA, but never above PA (if Entry CA > PA he starts at PA).\nIt also sets his reputations and, when his club has no room, which club of his nation takes him.">?</span></label><input type="number" id="f_entry_ca" min="1" max="200"><span class="hint">starting CA</span></div>
+          <div class="frow"><label for="f_pa">PA:<span class="help" data-tip="PA – Potential Ability, the ceiling he can grow to.\nWhen several listed players are due at the same time, the one with the highest PA joins first.">?</span></label><input type="number" id="f_pa" min="1" max="200"><span class="hint">potential</span></div>
+          <div class="frow"><label for="f_attr_ca">Attr CA:<span class="help" data-tip="ATTR CA – the CA of the database row the attributes come from.\nThe game converts every attribute against it (value × 10 − Attr CA) and uses it to fill unknown (0) attributes.\nIf you change the attributes a lot, set Attr CA to the CA those attributes belong to.">?</span></label><input type="number" id="f_attr_ca" min="1" max="200"><span class="hint">CA of the attributes</span></div>
+          <div class="frow"><label for="f_max_ca">Max CA:<span class="help" data-tip="MAX CA – the highest CA he had in any database.\nNot used by the game: it is only checked to be 1–200. Kept for the list's own checks.">?</span></label><input type="number" id="f_max_ca" min="1" max="200"><span class="hint">info only</span></div>
+        </div>
+      </fieldset>
+      <div class="warnbox" id="warnBox"></div>
+    </div>
+
+    <div class="ppane" id="pane-profile">
+      <div class="setall">Set all: <span data-set="profile"></span></div>
+      <div class="pcols" id="gProfile"></div>
+      <div class="note">0 = unknown: the game fills it in from Attr CA when the player joins.</div>
+    </div>
+    <div class="ppane" id="pane-hidden">
+      <div class="setall">Set all: <span data-set="hidden"></span></div>
+      <div class="pcols" id="gHidden"></div>
+      <div class="note">Adaptability, Ambition, Determination, Loyalty, Pressure, Professionalism, Sportsmanship and Temperament are the 8 mental bytes. 0 = unknown for the attributes.</div>
+    </div>
+    <div class="ppane" id="pane-positions">
+      <div class="setall">Set all: <span data-set="pos"></span></div>
+      <div class="poscols" id="gPos"></div>
+      <div class="note">15 or more counts as a natural position / side.</div>
+    </div>
+  </div>
+  <div class="ppanel pos" id="posLine">-</div>
+</div>
+
+<div class="dlgButtons">
+  <span class="msg" id="msg"></span>
+  <button class="btn" id="bCancel">Close</button>
+  <button class="btn" id="bAnother" style="display:none">Save &amp; Add Another</button>
+  <button class="btn" id="bSave">Save</button>
+  <button class="btn def" id="bSaveClose">Save &amp; Close</button>
+</div>
+<datalist id="dlNations"></datalist><datalist id="dlClubs"></datalist>
+<div id="tip"></div>
+<div class="dlg-bg" id="dlgBg"><div class="dlg"><div class="dt">Unsaved changes</div>
+  <div class="db"><span class="ico">!</span><span>This player has changes that were not saved.
+Save them before closing?</span></div>
+  <div class="df"><button class="btn def" id="dSave">Save &amp; Close</button><button class="btn" id="dDiscard">Don't Save</button><button class="btn" id="dCancel">Cancel</button></div></div></div>
+
+<script src="model.js"></script>
+<script src="common.js"></script>
+<script>
+const { POS_L, MEN_L, ATT_IDX, FIELDS } = CM;
+const $ = id => document.getElementById(id);
+let uid = null, isNew = true;
+
+/* ---- layout: CM in-game names, as CM Scout shows them. a: attribute byte, m: mental byte ---- */
+const A = n => ['att', ATT_IDX[n]], M = n => ['men', MEN_L.indexOf(n)];
+const PROFILE = [
+  [['Acceleration', A('Acceleration')], ['Aggression', A('Aggression')], ['Agility', A('Agility')], ['Anticipation', A('Anticipation')], ['Balance', A('Balance')],
+   ['Bravery', A('Bravery')], ['Creativity', A('Vision')], ['Crossing', A('Crossing')], ['Decisions', A('Decisions')], ['Determination', M('Determination')],
+   ['Dribbling', A('Dribbling')], ['Finishing', A('Finishing')]],
+  [['Flair', A('Flair')], ['Handling', A('Handling')], ['Heading', A('Heading')], ['Influence', A('Leadership')], ['Jumping', A('Jumping')], ['Long Shots', A('Long shots')],
+   ['Marking', A('Marking')], ['Off The Ball', A('Movement')], ['Pace', A('Pace')], ['Passing', A('Passing')], ['Positioning', A('Positioning')], ['Reflexes', A('Reflexes')]],
+  [['Set Pieces', A('Free kicks')], ['Stamina', A('Stamina')], ['Strength', A('Strength')], ['Tackling', A('Tackling')], ['Teamwork', A('Teamwork')], ['Technique', A('Technique')],
+   ['Work Rate', A('Work rate')], null, ['Left Foot', A('Left foot')], ['Right Foot', A('Right foot')]]
+];
+const HIDDEN = [
+  [['Adaptability', M('Adaptability')], ['Ambition', M('Ambition')], ['Consistency', A('Consistency')], ['Corners', A('Corners')], ['Dirtiness', A('Dirtiness')],
+   ['Important Matches', A('Important matches')], ['Injury Proneness', A('Injury proneness')], ['Loyalty', M('Loyalty')], ['Natural Fitness', A('Natural fitness')],
+   ['One On Ones', A('One on ones')], ['Penalties', A('Penalties')], ['Pressure', M('Pressure')]],
+  [['Professionalism', M('Professionalism')], ['Sportsmanship', M('Sportsmanship')], ['Temperament', M('Temperament')], ['Throw Ins', A('Throw ins')],
+   ['Versatility', A('Versatility')]],
+  []
+];
+const POSITIONS = [
+  [['h', 'Positions'], ['Goalkeeper', ['pos', 0]], ['Sweeper', ['pos', 1]], ['Defender', ['pos', 2]], ['Def. Midfielder', ['pos', 3]], ['Midfielder', ['pos', 4]],
+   ['Att. Midfielder', ['pos', 5]], ['Attacker', ['pos', 6]], ['Wing Back', ['pos', 7]]],
+  [['h', 'Sides'], ['Right', ['pos', 8]], ['Left', ['pos', 9]], ['Central', ['pos', 10]], ['Free Role', ['pos', 11]]]
+];
+const SETS = { profile: [], hidden: [], pos: [] };   // cell ids per pane, for "Set all"
+
+function cell(label, [g, i], pane) {
+  const row = document.createElement('div'); row.className = 'pk';
+  const l = document.createElement('label'); l.htmlFor = `s_${g}_${i}`; l.textContent = label + ':';
+  const inp = document.createElement('input'); inp.type = 'number'; inp.id = `s_${g}_${i}`; inp.min = 0; inp.max = 20; inp.value = 0;
+  inp.addEventListener('input', () => { paintCell(inp); if (g === 'pos') syncProfile(); else manualEdit(); });
+  inp.addEventListener('focus', () => inp.select());
+  if (g === 'men') l.title = 'Mental byte';
+  row.append(l, inp); SETS[pane].push(inp.id); return row;
+}
+function buildCols(host, cols, pane) {
+  cols.forEach(col => {
+    const c = document.createElement('div'); c.className = 'pcol';
+    col.forEach(r => {
+      if (!r) { const g = document.createElement('div'); g.className = 'pk gap'; c.append(g); return; }
+      if (r[0] === 'h') { const h = document.createElement('div'); h.className = 'pk head'; h.innerHTML = `<b>${r[1]}:</b>`; c.append(h); return; }
+      c.append(cell(r[0], r[1], pane));
+    });
+    host.append(c);
+  });
+}
+function buildSetAll() {
+  document.querySelectorAll('[data-set]').forEach(sp => {
+    [0, 1, 5, 10, 15, 20].forEach(v => {
+      const b = document.createElement('button'); b.textContent = v; b.tabIndex = -1;
+      b.onclick = () => { SETS[sp.dataset.set].forEach(id => { $(id).value = v; paintCell($(id)); }); if (sp.dataset.set === 'pos') syncProfile(); else manualEdit(); refreshAll(); };
+      sp.append(b);
+    });
+  });
+}
+function paintCell(i) {
+  const v = parseInt(i.value, 10);
+  i.classList.toggle('unknown', i.id.startsWith('s_att_') && v === 0);
+  i.classList.toggle('bad', !(v >= 0 && v <= 20));
+  const att = !i.id.startsWith('s_pos_');
+  i.classList.toggle('v-lo', att && v >= 1 && v <= 6); i.classList.toggle('v-mid', att && v >= 7 && v <= 13);
+  i.classList.toggle('v-hi', att && v >= 14 && v <= 17); i.classList.toggle('v-top', att && v >= 18 && v <= 20);
+}
+function setVal(g, i, v) { const el = $(`s_${g}_${i}`); el.value = v; paintCell(el); }
+function setAll(g, v) { const n = g === 'pos' ? 12 : g === 'men' ? 8 : 42; for (let i = 0; i < n; i++) setVal(g, i, v); }
+
+/* ---- tooltips (instant, multi-line) ---- */
+const tip = $('tip');
+document.addEventListener('mouseover', e => {
+  const t = e.target.closest('[data-tip]'); if (!t) { tip.style.display = 'none'; return; }
+  tip.textContent = t.dataset.tip.replace(/\\n/g, '\n'); tip.style.display = 'block';
+  const r = t.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = r.left, y = r.bottom + 6;
+  if (x + w > innerWidth - 6) x = innerWidth - w - 6;
+  if (y + h > innerHeight - 6) y = r.top - h - 6;
+  tip.style.left = Math.max(6, x) + 'px'; tip.style.top = y + 'px';
+});
+
+/* ---- header panels ---- */
+function longPos(p) {
+  if (CM.isGK(p)) return 'Goalkeeper';
+  const names = ['Goalkeeper', 'Sweeper', 'Defender', 'Defensive Midfielder', 'Midfielder', 'Attacking Midfielder', 'Attacker', 'Wing Back'];
+  const roles = []; for (let i = 1; i <= 7; i++) if (p.pos[i] >= 15) roles.push(names[i]);
+  const sides = [[8, 'Right'], [9, 'Left'], [10, 'Centre']].filter(([i]) => p.pos[i] >= 15).map(([, n]) => n);
+  if (!roles.length) return 'No natural position (15+)';
+  return roles.join('/') + (sides.length ? ' ' + sides.join('/') : '') + (p.pos[11] >= 15 ? ' (Free Role)' : '');
+}
+function ageAt(iso, year) {   // age on 1 July of the entry season
+  const [y, m, d] = iso.split('-').map(Number); return year - y - ((m > 7 || (m === 7 && d > 1)) ? 1 : 0);
+}
+function updateHead() {
+  const p = collect();
+  const hasName = p.first || p.second || p.common;
+  $('caption').textContent = hasName ? CM.dispName(p) : (isNew ? 'New Player' : '(unnamed)');
+  $('tag').textContent = isNew ? 'NEW PLAYER' : `ID #${p.id}`;
+  const iso = CM.toIsoDate(p.born), season = Number.isInteger(p.entry) && p.entry > 0 ? `${p.entry}/${String((p.entry + 1) % 100).padStart(2, '0')}` : '?';
+  let line = iso ? `Born ${CM.dispDate(iso)} (Age ${ageAt(iso, p.entry)} in ${season}).` : `Joins in ${season}.`;
+  if (p.nation) line += ` ${p.nation}${p.nation2 ? ' / ' + p.nation2 : ''}.`;
+  if (p.club) line += ` ${p.club}${p.club_nation ? ' (' + p.club_nation + ')' : ''}.`;
+  line += `  CA ${p.entry_ca} / PA ${p.pa}`;
+  $('line').textContent = line;
+  $('h_entry').textContent = season !== '?' ? `season ${season}` : '';
+  $('h_age').textContent = iso && Number.isInteger(p.entry) ? `age ${ageAt(iso, p.entry)} at entry` : '';
+  $('posLine').textContent = longPos(p);
+  document.title = `${edDirty ? '● ' : ''}${isNew ? 'Add Player' : 'Edit Player'}${hasName ? ' – ' + CM.dispName(p) : ''}`;
+}
+
+/* ---- validation (the game's loader rules, see CM.playerProblems) ---- */
+const PANE_OF = { pos: 'positions', first: 'details', second: 'details', common: 'details', born: 'details', entry: 'details', nation: 'details', nation2: 'details', club: 'details', club_nation: 'details', entry_ca: 'details', pa: 'details', attr_ca: 'details', max_ca: 'details' };
+function validate() {
+  const p = collect(), { errors, warnings } = CM.playerProblems(p);
+  FIELDS.forEach(k => $('f_' + k).classList.remove('bad'));
+  errors.forEach(([k]) => $('f_' + k) && $('f_' + k).classList.add('bad'));
+  if (!String(p.common).trim() && !String(p.second).trim()) $('f_common').classList.add('bad');
+  const badCells = { profile: false, hidden: false, positions: false };
+  document.querySelectorAll('.pk input.bad').forEach(i => {
+    const pane = i.closest('.ppane').id.replace('pane-', ''); badCells[pane] = true;
+  });
+  const posErr = errors.some(e => e[0] === 'pos');
+  $('posLine').classList.toggle('bad', posErr);
+  document.querySelectorAll('.ptab').forEach(t => t.classList.toggle('err',
+    t.dataset.tab === 'details' ? errors.some(e => e[0] !== 'pos') : t.dataset.tab === 'positions' ? posErr || badCells.positions : badCells[t.dataset.tab]));
+  $('warnBox').textContent = warnings.map(w => '⚠ ' + w[1]).join('\n');
+  $('warnBox').style.whiteSpace = 'pre-line';
+  return { errors, warnings, cellsBad: Object.values(badCells).some(Boolean) };
+}
+function refreshAll() { updateHead(); validate(); checkDirty(); }
+
+function flash(t, err) { const m = $('msg'); m.textContent = t; m.title = t; m.classList.toggle('err', !!err); clearTimeout(flash.t); if (!err) flash.t = setTimeout(() => m.textContent = '', 2500); }
+function load(p) {
+  FIELDS.forEach(k => $('f_' + k).value = p[k] ?? '');
+  $('f_born').value = CM.dispDate(p.born);
+  p.pos.forEach((v, i) => setVal('pos', i, v)); p.men.forEach((v, i) => setVal('men', i, v)); p.attr.forEach((v, i) => setVal('att', i, v));
+  prof = CMModel.profileOf(p.pos); auto = false; paintProfile();
+  markClean(); updateHead(); validate();
+}
+function defaults(id, keep) {
+  FIELDS.forEach(k => $('f_' + k).value = '');
+  $('f_id').value = id; $('f_entry').value = keep?.entry ?? 2004; $('f_born').value = '01-01-1988'; $('f_nation').value = keep?.nation ?? '';
+  $('f_club').value = keep?.club ?? ''; $('f_club_nation').value = keep?.club_nation ?? '';
+  $('f_entry_ca').value = 110; $('f_pa').value = 175; $('f_attr_ca').value = 110; $('f_max_ca').value = 175;
+  if (!keep) prof = { role: 4, sides: { R: false, L: false, C: true }, fr: false };
+  auto = true; seed = newSeed(); regen(); paintProfile();
+  markClean(); updateHead(); validate();
+}
+const clean = s => String(s).replace(/[\t\r\n]+/g, ' ').trim();
+function collect() {
+  const num = k => CM.intOr($('f_' + k).value, 0);
+  const arr = (g, n) => Array.from({ length: n }, (_, i) => Math.max(0, Math.min(20, CM.intOr($(`s_${g}_${i}`).value, 0))));
+  return {
+    id: num('id'), entry: num('entry'), first: clean($('f_first').value), second: clean($('f_second').value), common: clean($('f_common').value),
+    born: CM.toIsoDate($('f_born').value) || clean($('f_born').value), nation: clean($('f_nation').value), nation2: clean($('f_nation2').value),
+    club: clean($('f_club').value), club_nation: clean($('f_club_nation').value),
+    entry_ca: num('entry_ca'), pa: num('pa'), attr_ca: num('attr_ca'), max_ca: num('max_ca'),
+    pos: arr('pos', 12), attr: arr('att', 42), men: arr('men', 8)
+  };
+}
+async function save() {
+  const v = validate();
+  if (v.errors.length) { switchTab(PANE_OF[v.errors[0][0]] || 'details'); const f = $('f_' + v.errors[0][0]); if (f) f.focus(); flash(v.errors[0][1], true); $('msg').title = v.errors.map(e => e[1]).join('\n'); return null; }
+  if (v.cellsBad) { const t = document.querySelector('.ptab.err'); if (t) switchTab(t.dataset.tab); flash('Attribute, mental and position values must be 0–20.', true); return null; }
+  const p = collect();
+  const ok = await api.savePlayer({ uid, player: p });
+  if (!ok) { flash('Could not reach the main window.', true); return null; }
+  isNew = false; markClean(); updateHead(); flash(v.warnings.length ? 'Saved ✔  (' + v.warnings[0][1] + ')' : 'Saved ✔'); return p;
+}
+function switchTab(n) {
+  document.querySelectorAll('.ptab').forEach(t => t.classList.toggle('active', t.dataset.tab === n));
+  document.querySelectorAll('.ppane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + n));
+}
+/* ---- profile bar: role + sides + FR -> position bytes; Auto attributes -> CMModel.generate ---- */
+let prof = { role: 4, sides: { R: false, L: false, C: true }, fr: false }, auto = false, seed = 1;
+const newSeed = () => (Math.random() * 2 ** 31) >>> 0;
+function buildProfileBar() {
+  CMModel.ROLES.forEach(([code, name], i) => {
+    const b = document.createElement('button'); b.textContent = code; b.dataset.role = i; b.dataset.tip = name; b.tabIndex = -1;
+    b.onclick = () => setRole(i); $('roles').append(b);
+  });
+  document.querySelectorAll('#sides button').forEach(b => { b.tabIndex = -1; b.onclick = () => toggleSide(b.dataset.side); });
+  $('frBtn').tabIndex = -1; $('frBtn').onclick = () => { prof.fr = !prof.fr; profileChanged(); };
+  $('autoChk').onchange = () => { auto = $('autoChk').checked; if (auto) regen(); paintProfile(); refreshAll(); };
+  $('bRoll').onclick = () => {
+    seed = newSeed(); auto = true;
+    if (regen()) flash('New attributes made from the profile, Entry CA and PA.'); else flash('Entry CA and PA must be 1–200 first.', true);
+    paintProfile(); refreshAll();
+  };
+}
+function paintProfile() {
+  const gk = prof.role === 0, sw = prof.role === 1;
+  document.querySelectorAll('#roles button').forEach(b => b.classList.toggle('on', +b.dataset.role === prof.role));
+  document.querySelectorAll('#sides button').forEach(b => { b.classList.toggle('on', !gk && prof.sides[b.dataset.side]); b.disabled = gk || sw; });
+  $('frBtn').classList.toggle('on', !gk && prof.fr); $('frBtn').disabled = gk;
+  $('profBadge').textContent = CMModel.profileName(prof.role, prof.sides, prof.fr);
+  $('autoChk').checked = auto;
+  $('f_attr_ca').disabled = auto; $('f_attr_ca').title = auto ? 'Follows Entry CA while Auto attributes is on' : '';
+}
+function setRole(i) {
+  prof.role = i;
+  if (i === 1) prof.sides = { R: false, L: false, C: true };                                  // a sweeper is always central
+  if (i === 7 && !prof.sides.R && !prof.sides.L) prof.sides = { R: true, L: false, C: false };  // a wing back needs a side
+  profileChanged();
+}
+function toggleSide(k) {
+  prof.sides[k] = !prof.sides[k];
+  if (!prof.sides.R && !prof.sides.L && !prof.sides.C) prof.sides[k] = true;                  // keep at least one side
+  profileChanged();
+}
+function profileChanged() {
+  if (prof.role < 0) prof.role = 4;
+  const g = CMModel.generate({ ...prof, ca: 100, pa: 100, seed });
+  g.pos.forEach((v, i) => setVal('pos', i, v));
+  if (auto) regen();
+  paintProfile(); refreshAll();
+}
+function regen() {
+  const ca = CM.intOr($('f_entry_ca').value, 0), pa = CM.intOr($('f_pa').value, 0);
+  if (!(ca >= 1 && ca <= 200 && pa >= 1 && pa <= 200) || prof.role < 0) return false;
+  $('f_attr_ca').value = ca;
+  const g = CMModel.generate({ ...prof, ca, pa, seed });
+  g.pos.forEach((v, i) => setVal('pos', i, v));
+  g.attr.forEach((v, i) => setVal('att', i, v));
+  g.men.forEach((v, i) => setVal('men', i, v));
+  return true;
+}
+function syncProfile() { const p = CMModel.profileOf(collect().pos); if (p.role >= 0) prof = p; else prof.role = -1; paintProfile(); }
+function manualEdit() { if (!auto) return; auto = false; paintProfile(); flash('Auto attributes turned off – you edited a value yourself.'); }
+
+/* ---- in-app "unsaved changes" dialog (asked by the main process when the window is closing) ---- */
+function showDlg() { $('dlgBg').classList.add('show'); $('dSave').focus(); }
+function hideDlg() { $('dlgBg').classList.remove('show'); }
+const dlgOpen = () => $('dlgBg').classList.contains('show');
+$('dSave').onclick = async () => { hideDlg(); if (await save()) api.closeConfirmed(); };
+$('dDiscard').onclick = () => { hideDlg(); api.closeConfirmed(); };
+$('dCancel').onclick = hideDlg;
+
+/* ---- date of birth (DD-MM-YYYY in the form, YYYY-MM-DD in the file) ---- */
+function tidyBorn() { const iso = CM.toIsoDate($('f_born').value); if (iso) $('f_born').value = CM.dispDate(iso); }
+
+/* ---- unsaved-changes tracking (main process asks before closing a dirty window) ---- */
+let cleanState = '', edDirty = false;
+function markClean() { cleanState = JSON.stringify(collect()); setEdDirty(false); }
+function checkDirty() { setEdDirty(JSON.stringify(collect()) !== cleanState); }
+function setEdDirty(v) { if (v === edDirty) return; edDirty = v; if (window.api) api.setEditorDirty(v); const t = document.title.replace(/^● /, ''); document.title = (v ? '● ' : '') + t; }
+
+/* ---- build + init ---- */
+buildCols($('gProfile'), PROFILE, 'profile');
+buildCols($('gHidden'), HIDDEN, 'hidden');
+buildCols($('gPos'), POSITIONS, 'pos');
+buildSetAll();
+buildProfileBar();
+if (window.api) api.onConfirmClose(showDlg);
+(async function init() {
+  const d = window.api ? await api.getInit() : null; if (!d) return;
+  uid = d.uid; isNew = d.isNew;
+  const opt = v => `<option value="${CM.esc(v)}">`;
+  $('dlNations').innerHTML = (d.lists?.nations || []).map(opt).join('');
+  $('dlClubs').innerHTML = (d.lists?.clubs || []).map(opt).join('');
+  if (d.player) load(d.player); else defaults(d.nextId);
+  $('bAnother').style.display = isNew ? '' : 'none'; updateHead();
+  if (isNew) $('f_first').focus();
+})();
+
+$('tabs').addEventListener('click', e => { const t = e.target.closest('.ptab'); if (t) switchTab(t.dataset.tab); });
+document.addEventListener('input', e => {
+  if (auto && (e.target.id === 'f_entry_ca' || e.target.id === 'f_pa')) regen();
+  refreshAll();
+});
+$('f_born').addEventListener('blur', () => { tidyBorn(); refreshAll(); });
+$('bCancel').onclick = () => api.closeSelf();
+$('bSave').onclick = save;
+$('bSaveClose').onclick = async () => { if (await save()) api.closeSelf(); };
+$('bAnother').onclick = async () => {
+  const p = await save(); if (!p) return;
+  uid = 'n' + Date.now() + Math.floor(Math.random() * 1000); isNew = true;
+  defaults(p.id + 1, p); switchTab('details'); $('f_first').focus(); flash('Saved ✔  – ready for the next player');
+};
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); save(); }
+  else if (e.ctrlKey && e.key === 'Tab') { e.preventDefault(); const tabs = [...document.querySelectorAll('.ptab')], i = tabs.findIndex(t => t.classList.contains('active')); switchTab(tabs[(i + (e.shiftKey ? tabs.length - 1 : 1)) % tabs.length].dataset.tab); }
+  else if (e.key === 'Escape' && dlgOpen()) hideDlg();
+  else if (e.key === 'Escape') { if (/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) document.activeElement.blur(); else api.closeSelf(); }
+});
+</script>
+</body>
+</html>

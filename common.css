@@ -1,0 +1,54 @@
+/* Colours of CM Database Tool 3.0 – dark is the default, light via html[data-theme=light] */
+:root {
+  --bg:#0f1626; --panel:#172033; --panel-2:#1d2940; --side:#0b111e; --field:#0e1626; --line:#2a3957; --line-soft:rgba(42,57,87,.55);
+  --text:#e7edf8; --muted:#8fa0bf; --accent:#3fa7ff; --accent-2:#38d6b0; --good:#35d07f; --warn:#ffb84d; --bad:#ff6b6b;
+  --hover:rgba(63,167,255,.08); --sel:rgba(63,167,255,.22); --sel-focus:rgba(63,167,255,.30);
+  --grad:linear-gradient(135deg,#2f8fe6,#27b9a0); --grad-text:#04121f; --danger:linear-gradient(135deg,#e0576b,#f08a4b); --danger-text:#1a0508;
+  --ok-bg:#12392a; --ok-line:#1d6b49; --warn-bg:#40300f; --warn-line:#7a5a1c; --bad-bg:#451c22; --bad-line:#8b3340; --info-bg:#14304d; --info-line:#2a5d8f;
+  --pos:#7cc4ff; --pos-gk:#ffd27a; --shadow:0 20px 50px rgba(0,0,0,.5); --overlay:rgba(8,12,22,.72);
+  --scroll:#2a3957; --scroll-hover:#3a4f78;
+  color-scheme: dark;
+}
+html[data-theme=light] {
+  --bg:#f2f5fa; --panel:#ffffff; --panel-2:#e9eef7; --side:#e3e9f4; --field:#ffffff; --line:#cfd8e8; --line-soft:rgba(207,216,232,.7);
+  --text:#1b2536; --muted:#5b6a85; --accent:#1f78d1; --accent-2:#12957b; --good:#1a8f4f; --warn:#a96a00; --bad:#c9353f;
+  --hover:rgba(31,120,209,.06); --sel:rgba(31,120,209,.14); --sel-focus:rgba(31,120,209,.22);
+  --grad-text:#ffffff; --danger-text:#ffffff;
+  --ok-bg:#dff4e8; --ok-line:#8fd3ad; --warn-bg:#fff0d4; --warn-line:#e5bd6d; --bad-bg:#fde3e5; --bad-line:#e59aa1; --info-bg:#e3eefb; --info-line:#9fc3ea;
+  --pos:#1f5fa8; --pos-gk:#8a5a00; --shadow:0 14px 40px rgba(27,37,54,.2); --overlay:rgba(240,244,250,.75);
+  --scroll:#c3cde0; --scroll-hover:#a8b6cf;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--text); font: 14px "Segoe UI", system-ui, sans-serif;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 10px; border: 3px solid var(--panel); }
+::-webkit-scrollbar-thumb:hover { background: var(--scroll-hover); }
+::-webkit-scrollbar-corner, ::-webkit-scrollbar-track { background: transparent; }
+button {
+  font: inherit; font-size: 13px; color: var(--text); cursor: pointer; background: var(--panel-2);
+  border: 1px solid var(--line); border-radius: 9px; padding: 7px 13px; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+  transition: border-color .15s, filter .15s, background .15s;
+}
+button:hover { border-color: var(--accent); }
+button.primary, button.green { background: var(--grad); border-color: transparent; color: var(--grad-text); font-weight: 700; }
+button.red { background: var(--danger); border-color: transparent; color: var(--danger-text); font-weight: 700; }
+button.primary:hover, button.green:hover, button.red:hover { filter: brightness(1.1); border-color: transparent; }
+button.ghost { background: var(--panel-2); border-color: var(--line); color: var(--text); }
+button.sm { padding: 4px 10px; font-size: 12px; border-radius: 7px; }
+button:disabled { opacity: .4; cursor: not-allowed; filter: none; }
+input, select {
+  font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--line); border-radius: 8px;
+  padding: 7px 10px; width: 100%; outline: none; transition: border-color .15s, box-shadow .15s;
+}
+input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--sel); }
+select option { background: var(--panel); color: var(--text); }
+.modal-bg { position: fixed; inset: 0; background: var(--overlay); display: none; place-items: center; z-index: 60; backdrop-filter: blur(2px); }
+.modal-bg.show { display: grid; }
+.modal { width: min(440px, 90vw); padding: 22px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+.modal h3 { margin: 0 0 8px; } .modal p { color: var(--muted); margin: 0 0 18px; line-height: 1.5; }
+.modal .row { display: flex; gap: 8px; justify-content: flex-end; }

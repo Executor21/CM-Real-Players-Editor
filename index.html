@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CM Real Players Editor (Bosman Edition)</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="stylesheet" href="common.css">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('rpe-theme') === 'light' ? 'light' : 'dark'; } catch (e) {}</script>
+<style>
+  .toolbar { display: flex; align-items: center; gap: 5px; padding: 10px 14px; background: var(--side); border-bottom: 1px solid var(--line); flex-wrap: nowrap; overflow: hidden; }
+  .toolbar > * { flex-shrink: 0; } .toolbar > .file-chip { flex-shrink: 1; min-width: 90px; } .toolbar > .spacer { flex-shrink: 1; min-width: 0; }
+  .toolbar button { padding: 6px 10px; font-size: 12.5px; }
+  .brand { display: flex; align-items: center; gap: 10px; margin-right: 8px; }
+  .brand img { width: 34px; height: 34px; }
+  .brand b { font-size: 15px; display: block; line-height: 1.1; } .brand small { color: var(--muted); font-size: 11px; }
+  .sep { width: 1px; align-self: stretch; background: var(--line); margin: 2px 5px; }
+  .spacer { flex: 1; }
+  .file-chip { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); font-size: 12.5px; max-width: 240px; }
+  .file-chip span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  .file-chip.loaded .dot { background: var(--good); box-shadow: 0 0 8px var(--good); }
+  .file-chip.dirty .dot { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+  .theme-pick { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; margin-right: 4px; }
+  .theme-pick .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .theme-pick .seg button { border: 0; border-radius: 0; padding: 5px 10px; background: var(--panel-2); color: var(--muted); font-size: 12px; }
+  .theme-pick .seg button.on { background: var(--grad); color: var(--grad-text); font-weight: 700; }
+
+  .filterbar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; flex-wrap: wrap; }
+  .filterbar .f { display: flex; align-items: center; gap: 6px; }
+  .filterbar label { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
+  .filterbar input[type=text] { width: 290px; } .filterbar select { width: 145px; } .filterbar #qPos { width: 205px; } .filterbar input[type=number] { width: 76px; }
+  .counts { margin-left: auto; color: var(--muted); font-size: 12.5px; display: flex; gap: 16px; }
+  .counts b { color: var(--text); }
+  .counts .probs, .counts .probs b { color: var(--bad); cursor: pointer; }
+
+  #grid { flex: 1; min-height: 0; overflow: auto; position: relative; margin: 0 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; outline: none;
+          --cols: 64px minmax(230px,2fr) 112px 140px minmax(210px,2fr) 140px 70px 130px 66px 66px 80px 80px; --minw: 1388px; }
+  .hdr, .row { display: grid; grid-template-columns: var(--cols); align-items: center; min-width: var(--minw); }
+  .hdr { position: sticky; top: 0; z-index: 2; height: 34px; background: var(--panel-2); border-bottom: 1px solid var(--line); font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 700; }
+  .hdr > div { padding: 0 10px; height: 100%; display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; white-space: nowrap; }
+  .hdr > div:hover { color: var(--text); background: var(--hover); }
+  .hdr > div.sorted { color: var(--accent); }
+  #rows { position: relative; min-width: var(--minw); }
+  #win { position: absolute; left: 0; right: 0; }
+  .row { height: 30px; border-bottom: 1px solid var(--line-soft); font-size: 13px; user-select: none; cursor: default; }
+  .row:hover { background: var(--hover); }
+  .row.sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--accent); }
+  #grid:focus .row.sel { background: var(--sel-focus); }
+  .row > div { padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .num { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .row .nm { font-weight: 600; }
+  .row .nm .full { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .row .pos { color: var(--pos); } .row .pos.gk { color: var(--pos-gk); }
+  .row.bad .nm { color: var(--bad); }
+  .row.bad { box-shadow: inset 3px 0 0 var(--bad); }
+  .row.bad.sel { box-shadow: inset 3px 0 0 var(--bad); }
+  .ca { display: inline-block; min-width: 38px; text-align: center; padding: 1px 7px; border-radius: 99px; font-weight: 700; font-size: 12px; font-variant-numeric: tabular-nums; border: 1px solid transparent; }
+  .c1 { background: var(--panel-2); color: var(--muted); border-color: var(--line); }
+  .c2 { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-line); }
+  .c3 { background: var(--ok-bg); color: var(--good); border-color: var(--ok-line); }
+  .c4 { background: var(--info-bg); color: var(--accent); border-color: var(--info-line); }
+  .empty { position: absolute; inset: 34px 0 0 0; display: grid; place-items: center; text-align: center; color: var(--muted); line-height: 1.7; pointer-events: none; }
+  .empty .big { font-size: 46px; }
+
+  .status { margin: 10px 14px 12px; padding: 8px 14px; border-radius: 12px; font-size: 12.5px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); display: flex; gap: 10px; align-items: center; }
+  .status .led { width: 8px; height: 8px; border-radius: 50%; background: var(--good); flex: none; } .status.err .led { background: var(--bad); }
+  .status.err #statusText { color: var(--bad); }
+  .status .hint { margin-left: auto; opacity: .8; white-space: nowrap; }
+  .drop { position: fixed; inset: 0; display: none; place-items: center; z-index: 50; background: var(--overlay); font-size: 24px; font-weight: 700; color: var(--accent); border: 3px dashed var(--accent); margin: 14px; border-radius: 20px; }
+  .drop.show { display: grid; }
+
+  #mText { white-space: pre-line; }
+  .modal .row { min-width: 0; height: auto; border: 0; background: none !important; box-shadow: none !important; display: flex; }
+  .about { text-align: center; padding: 28px 30px 22px; width: min(480px, 92vw); }
+  .about img { width: 104px; height: 104px; margin-bottom: 10px; filter: drop-shadow(0 6px 14px rgba(0,0,0,.35)); }
+  .about h2 { margin: 0 0 12px; font-size: 20px; }
+  .about p { margin: 0 0 12px; line-height: 1.55; }
+  .about code { background: var(--field); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; color: var(--accent); font-size: 12.5px; }
+  .about .copy { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .about .row { justify-content: center; }
+  .review { width: min(860px, 94vw); max-height: 88vh; display: flex; flex-direction: column; padding: 0; text-align: left; }
+  .review header { padding: 18px 22px 14px; border-bottom: 1px solid var(--line); background: none; display: block; }
+  .review header h3 { margin: 0 0 4px; font-size: 18px; } .review header p { margin: 0 0 12px; color: var(--muted); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 12.5px; border: 1px solid transparent; }
+  .chip.add { background: var(--ok-bg); color: var(--good); border-color: var(--ok-line); }
+  .chip.rem { background: var(--bad-bg); color: var(--bad); border-color: var(--bad-line); }
+  .chip.mod { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-line); }
+  .chip.info { background: var(--info-bg); color: var(--accent); border-color: var(--info-line); }
+  .rv-body { overflow: auto; padding: 14px 22px; flex: 1; min-height: 120px; }
+  .rv-sec { margin-bottom: 18px; }
+  .rv-sec h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: .8px; text-transform: uppercase; }
+  .rv-sec.add h4 { color: var(--good); } .rv-sec.rem h4 { color: var(--bad); } .rv-sec.mod h4 { color: var(--warn); }
+  .rv-item { background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px; margin-bottom: 6px; }
+  .rv-item > summary, .rv-item > .sum { padding: 8px 12px; cursor: pointer; display: flex; gap: 10px; align-items: baseline; list-style: none; }
+  .rv-item > .sum { cursor: default; }
+  .rv-item > summary::-webkit-details-marker { display: none; }
+  .rv-item > summary::before { content: '▸'; color: var(--muted); font-size: 11px; }
+  .rv-item[open] > summary::before { content: '▾'; }
+  .rv-item .nm { font-weight: 600; } .rv-item .sub { color: var(--muted); font-size: 12px; } .rv-item .cnt { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .rv-diffs { padding: 2px 12px 10px 30px; display: grid; grid-template-columns: 220px 1fr; gap: 3px 12px; font-size: 13px; }
+  .rv-diffs .k { color: var(--muted); } .rv-diffs .o { color: var(--bad); text-decoration: line-through; opacity: .85; } .rv-diffs .n { color: var(--good); font-weight: 700; }
+  .rv-diffs .arrow { color: var(--muted); margin: 0 6px; }
+  .rv-more { color: var(--muted); font-size: 12.5px; padding: 4px 2px; }
+  .rv-foot { padding: 14px 22px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+  .rv-foot .target { color: var(--muted); font-size: 12.5px; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="brand"><img src="icon.png" alt=""><div><b>CM Real Players Editor</b><small>Bosman Edition · CM 01/02</small></div></div>
+  <button class="ghost" id="bOpen" title="Ctrl+O">📂 Open</button>
+  <button class="primary" id="bSave" title="Ctrl+S">💾 Save</button>
+  <button class="ghost" id="bSaveAs" title="Ctrl+Shift+S">Save As…</button>
+  <div class="sep"></div>
+  <button class="green" id="bAdd" title="Ctrl+N">＋ Add Player</button>
+  <button class="ghost" id="bEdit" title="Enter / double-click">✎ Edit</button>
+  <button class="ghost" id="bDup" title="Ctrl+D">⧉ Duplicate</button>
+  <button class="red" id="bDel" title="Delete">🗑 Delete</button>
+  <div class="sep"></div>
+  <button class="ghost" id="bSort" title="Sort by Entry → Born → ID and renumber all IDs">↕ Sort &amp; Renumber</button>
+  <div class="spacer"></div>
+  <div class="theme-pick">Theme <div class="seg" id="qTheme"><button data-t="dark" title="Dark theme">🌙 Dark</button><button data-t="light" title="Light theme">☀ Light</button></div></div>
+  <button class="ghost" id="bAbout" title="F1">ⓘ About</button>
+  <div class="file-chip" id="fileChip"><span class="dot"></span><span id="fileName">No file loaded</span></div>
+</div>
+
+<div class="filterbar">
+  <div class="f"><input type="text" id="qSearch" placeholder="🔎  Search players…  (Ctrl+F)"></div>
+  <div class="f"><label>Year</label><select id="qYear"><option value="">All</option></select></div>
+  <div class="f"><label>Nation</label><select id="qNation"><option value="">All</option></select></div>
+  <div class="f"><label>Position</label><select id="qPos" title="Players with a natural position (15+) there"><option value="">All</option><option value="0">GK – Goalkeeper</option><option value="1">SW – Sweeper</option><option value="2">D – Defender</option><option value="3">DM – Defensive Midfielder</option><option value="4">M – Midfielder</option><option value="5">AM – Attacking Midfielder</option><option value="6">SC – Striker</option><option value="7">WB – Wing Back</option><option value="err">⚠ With problems</option></select></div>
+  <div class="f"><label>CA ≥</label><input type="number" id="qCA" min="0" max="200" placeholder="0"></div>
+  <div class="f"><label>PA ≥</label><input type="number" id="qPA" min="0" max="200" placeholder="0"></div>
+  <button class="ghost sm" id="bReset">Reset filters</button>
+  <div class="counts"><span>Total <b id="cTotal">0</b></span><span>Showing <b id="cShown">0</b></span><span>Selected <b id="cSel">0</b></span><span class="probs" id="cProbWrap" title="Show only these players" hidden>⚠ Problems <b id="cProb">0</b></span></div>
+</div>
+
+<div id="grid" tabindex="0">
+  <div class="hdr" id="hdr"></div>
+  <div id="rows"><div id="win"></div></div>
+  <div class="empty" id="empty"></div>
+</div>
+
+<div class="status" id="statusBar"><span class="led"></span><span id="statusText">Ready. Open real_players.tsv (or drag &amp; drop it here) to begin.</span>
+  <span class="hint">Double-click or Enter = edit · Ctrl+N add · Ctrl+S save · Del delete</span></div>
+
+<div class="drop" id="drop">📂 Drop real_players.tsv here</div>
+<div class="modal-bg" id="modalBg"><div class="modal"><h3 id="mTitle"></h3><p id="mText"></p>
+  <div class="row"><button class="ghost" id="mNo" data-cancel>Cancel</button><button class="red" id="mYes">Confirm</button></div></div></div>
+
+<div class="modal-bg" id="aboutBg"><div class="modal about">
+  <img src="icon.png" alt="">
+  <h2>CM Real Players Editor (Bosman Edition)</h2><p class="copy" style="margin:-6px 0 12px">Version 1.1.2</p>
+  <p>Edit, add, and remove future players and stats in <code>real_players.tsv</code> for <b>Championship Manager 01/02 Bosman Edition 0.8.0+</b>.</p>
+  <p class="copy">© 2026 Executor21</p>
+  <div class="row"><button class="primary" id="aboutOk" data-cancel>OK</button></div>
+</div></div>
+
+<div class="modal-bg" id="reviewBg"><div class="modal review">
+  <header><h3>Review changes before saving</h3><p id="rvSub"></p><div class="chips" id="rvChips"></div></header>
+  <div class="rv-body" id="rvBody"></div>
+  <div class="rv-foot"><span class="target" id="rvTarget"></span><button class="ghost" id="rvNo" data-cancel>Cancel</button><button class="primary" id="rvYes">💾 Save changes</button></div>
+</div></div>
+
+<script src="model.js"></script>
+<script src="common.js"></script>
+<script>
+const { esc } = CM;
+const $ = id => document.getElementById(id);
+const ROW_H = 30, HDR_H = 34;
+const COLS = [
+  { k: 'id', t: 'ID' }, { k: 'name', t: 'Name' }, { k: 'born', t: 'Born' }, { k: 'nation', t: 'Nation' }, { k: 'club', t: 'Club' },
+  { k: 'club_nation', t: 'Club Nation' }, { k: 'entry', t: 'Entry' }, { k: 'pos', t: 'Position' },
+  { k: 'entry_ca', t: 'CA' }, { k: 'pa', t: 'PA' }, { k: 'attr_ca', t: 'Attr CA' }, { k: 'max_ca', t: 'Max CA' }
+];
+const NUMERIC = new Set(['id', 'entry', 'entry_ca', 'pa', 'attr_ca', 'max_ca']);
+
+let list = [], view = [], sel = new Set();
+let anchor = -1, cursor = -1, uidN = 0;
+let filePath = null, fileName = '', dirty = false;
+let sortKey = null, sortDir = 1;
+const F = { q: '', year: '', nation: '', pos: '', ca: 0, pa: 0 };
+
+/* ---------- helpers ---------- */
+function setStatus(t, err) { $('statusText').textContent = t; $('statusBar').classList.toggle('err', !!err); }
+function updateChip() {
+  const c = $('fileChip');
+  c.classList.toggle('dirty', dirty && !!fileName); c.classList.toggle('loaded', !dirty && !!fileName);
+  $('fileName').textContent = fileName ? fileName + (dirty ? '  •  unsaved changes' : '') : 'No file loaded';
+  document.title = `${dirty ? '● ' : ''}${fileName || 'Untitled'} – CM Real Players Editor (Bosman Edition)`;
+  c.title = filePath || '';
+}
+function setDirty(v) { dirty = v; updateChip(); if (window.api) api.setDirty(v); }
+function confirmBox(title, text, yes) {
+  return new Promise(res => {
+    $('mTitle').textContent = title; $('mText').textContent = text; $('mYes').textContent = yes || 'Confirm';
+    $('modalBg').classList.add('show'); $('mNo').focus();
+    const done = v => { $('modalBg').classList.remove('show'); $('mYes').onclick = $('mNo').onclick = null; res(v); };
+    $('mYes').onclick = () => done(true); $('mNo').onclick = () => done(false);
+  });
+}
+function decorate(p) {
+  if (!p._uid) p._uid = 'p' + (++uidN);
+  p._name = CM.dispName(p); p._pos = CM.posSummary(p);
+  p._born = CM.dispDate(p.born);
+  p._err = CM.playerProblems(p).errors;
+  p._s = `${p.id} ${p.first} ${p.second} ${p.common} ${p.nation} ${p.nation2} ${p.club} ${p.club_nation} ${p._born} ${p.entry}`.toLowerCase();
+  return p;
+}
+function cleanPlayer(p) {
+  const o = {}; CM.FIELDS.forEach(k => o[k] = p[k]);
+  o.pos = [...p.pos]; o.attr = [...p.attr]; o.men = [...p.men]; return o;
+}
+const caClass = v => v >= 160 ? 'c4' : v >= 130 ? 'c3' : v >= 100 ? 'c2' : 'c1';
+const nextId = () => list.length ? Math.max(...list.map(p => p.id)) + 1 : 0;
+
+/* ---------- header ---------- */
+function buildHeader() {
+  $('hdr').innerHTML = COLS.map(c => `<div data-k="${c.k}">${c.t}<span class="arr"></span></div>`).join('');
+}
+function paintHeader() {
+  document.querySelectorAll('#hdr > div').forEach(d => {
+    const on = d.dataset.k === sortKey;
+    d.classList.toggle('sorted', on); d.querySelector('.arr').textContent = on ? (sortDir > 0 ? ' ▲' : ' ▼') : '';
+  });
+}
+$('hdr').addEventListener('click', e => {
+  const d = e.target.closest('[data-k]'); if (!d) return;
+  if (sortKey === d.dataset.k) { if (sortDir > 0) sortDir = -1; else { sortKey = null; sortDir = 1; } } else { sortKey = d.dataset.k; sortDir = 1; }
+  paintHeader(); refresh();
+});
+
+/* ---------- filtering / sorting ---------- */
+function cmp(a, b) {
+  let r;
+  if (NUMERIC.has(sortKey)) r = a[sortKey] - b[sortKey];
+  else if (sortKey === 'name') r = `${a.second} ${a.first}`.toLowerCase().localeCompare(`${b.second} ${b.first}`.toLowerCase());
+  else if (sortKey === 'pos') r = a._pos.localeCompare(b._pos);
+  else r = String(a[sortKey]).toLowerCase().localeCompare(String(b[sortKey]).toLowerCase());
+  return (r || (a.id - b.id)) * sortDir;
+}
+function refresh() {
+  const q = F.q.trim().toLowerCase();
+  view = list.filter(p =>
+    (!F.year || String(p.entry) === F.year) && (!F.nation || p.nation === F.nation) &&
+    (!F.pos || (F.pos === 'err' ? p._err.length > 0 : p.pos[+F.pos] >= 15)) &&
+    p.entry_ca >= F.ca && p.pa >= F.pa && (!q || p._s.includes(q)));
+  if (sortKey) view.sort(cmp);
+  const inView = new Set(view.map(p => p._uid));
+  sel = new Set([...sel].filter(u => inView.has(u)));
+  $('rows').style.height = (view.length * ROW_H) + 'px';
+  $('cTotal').textContent = list.length; $('cShown').textContent = view.length;
+  const nBad = list.filter(p => p._err.length).length; $('cProb').textContent = nBad; $('cProbWrap').hidden = !nBad;
+  const em = $('empty');
+  if (!list.length) em.innerHTML = '<div><div class="big">📂</div>No players loaded yet.<br>Click <b>Open</b> or drag &amp; drop <b>real_players.tsv</b> into this window.</div>';
+  else if (!view.length) em.innerHTML = '<div><div class="big">🔍</div>No players match the current filters.</div>';
+  else em.innerHTML = '';
+  renderRows(); updateButtons();
+}
+function fillFilters() {
+  const years = [...new Set(list.map(p => p.entry))].sort((a, b) => a - b);
+  const nats = [...new Set(list.map(p => p.nation).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const fill = (id, vals, key) => {
+    const s = $(id), prev = s.value;
+    s.innerHTML = '<option value="">All</option>' + vals.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+    if (vals.map(String).includes(prev)) s.value = prev; else F[key] = '';
+  };
+  fill('qYear', years, 'year'); fill('qNation', nats, 'nation');
+}
+
+/* ---------- virtual rows ---------- */
+function rowHtml(p, i) {
+  const gk = CM.isGK(p);
+  const bad = p._err.length > 0, tip = bad ? '⚠ ' + p._err.map(e => e[1]).join('\n⚠ ') : CM.fullName(p);
+  return `<div class="row${i % 2 ? ' alt' : ''}${sel.has(p._uid) ? ' sel' : ''}${bad ? ' bad' : ''}" data-u="${p._uid}" data-i="${i}">` +
+    `<div class="num">${p.id}</div><div class="nm" title="${esc(tip)}">${bad ? '⚠ ' : ''}${esc(p._name)}${p.common && CM.fullName(p) ? ` <span class="full">${esc(CM.fullName(p))}</span>` : ''}</div><div class="num">${esc(p._born)}</div>` +
+    `<div>${esc(p.nation)}</div><div>${esc(p.club)}</div><div>${esc(p.club_nation)}</div><div class="num">${p.entry}</div>` +
+    `<div class="pos${gk ? ' gk' : ''}">${esc(p._pos)}</div>` +
+    `<div><span class="ca ${caClass(p.entry_ca)}">${p.entry_ca}</span></div><div><span class="ca ${caClass(p.pa)}">${p.pa}</span></div>` +
+    `<div><span class="ca ${caClass(p.attr_ca)}">${p.attr_ca}</span></div><div><span class="ca ${caClass(p.max_ca)}">${p.max_ca}</span></div></div>`;
+}
+function renderRows() {
+  const g = $('grid');
+  const start = Math.max(0, Math.floor((g.scrollTop - HDR_H) / ROW_H) - 12);
+  const end = Math.min(view.length, Math.ceil((g.scrollTop + g.clientHeight) / ROW_H) + 12);
+  let html = '';
+  for (let i = start; i < end; i++) html += rowHtml(view[i], i);
+  $('win').style.top = (start * ROW_H) + 'px'; $('win').innerHTML = html;
+  $('cSel').textContent = sel.size;
+}
+$('grid').addEventListener('scroll', renderRows);
+window.addEventListener('resize', renderRows);
+
+function ensureVisible(i) {
+  const g = $('grid'), top = HDR_H + i * ROW_H;
+  if (top < g.scrollTop + HDR_H) g.scrollTop = top - HDR_H;
+  else if (top + ROW_H > g.scrollTop + g.clientHeight) g.scrollTop = top + ROW_H - g.clientHeight;
+}
+function selectIdx(i, mods) {
+  if (i < 0 || i >= view.length) return;
+  const u = view[i]._uid;
+  if (mods.shiftKey && anchor >= 0) {
+    if (!mods.ctrlKey) sel.clear();
+    for (let k = Math.min(anchor, i); k <= Math.max(anchor, i); k++) sel.add(view[k]._uid);
+  } else if (mods.ctrlKey || mods.metaKey) { sel.has(u) ? sel.delete(u) : sel.add(u); anchor = i; }
+  else { sel.clear(); sel.add(u); anchor = i; }
+  cursor = i; if (mods.fromKeyboard) { ensureVisible(i); renderRows(); } else paintSelection(); updateButtons();
+}
+// Toggle highlight on existing rows only (keeps the clicked element alive so double-click works)
+function paintSelection() {
+  document.querySelectorAll('#win .row').forEach(r => r.classList.toggle('sel', sel.has(r.dataset.u)));
+  $('cSel').textContent = sel.size;
+}
+$('rows').addEventListener('mousedown', e => {
+  const r = e.target.closest('.row'); if (!r) return;
+  $('grid').focus(); selectIdx(+r.dataset.i, e);
+});
+$('rows').addEventListener('dblclick', e => { if (e.target.closest('.row')) editSelected(); });
+
+function selectedPlayers() { return view.filter(p => sel.has(p._uid)); }
+function updateButtons() {
+  const n = sel.size;
+  $('bEdit').disabled = n !== 1; $('bDup').disabled = n !== 1; $('bDel').disabled = n < 1;
+  $('cSel').textContent = n;
+}
+
+
+/* ---------- change tracking (baseline = what is currently on disk) ---------- */
+const FIELD_LABELS = { id: 'ID', entry: 'Entry year', first: 'First name', second: 'Second name', common: 'Common name', born: 'Date of birth',
+  nation: 'Nation', nation2: 'Second nation', club: 'Club', club_nation: 'Club nation', entry_ca: 'Entry CA', pa: 'PA', attr_ca: 'Attr CA', max_ca: 'Max CA' };
+let baseline = new Map();
+function snapshot() { baseline = new Map(list.map(p => [p._uid, JSON.stringify(cleanPlayer(p))])); }
+function computeChanges() {
+  // Simulate exactly what Save does: sort by Entry → Born → ID, then renumber IDs
+  const sorted = [...list].sort(saveOrder);
+  const added = [], modified = [], seen = new Set(); let renumbered = 0;
+  sorted.forEach((p, idx) => {
+    seen.add(p._uid);
+    const cur = cleanPlayer(p); cur.id = idx;
+    if (!baseline.has(p._uid)) { added.push(cur); return; }
+    const old = JSON.parse(baseline.get(p._uid)), diffs = [];
+    CM.FIELDS.forEach(k => { if (k !== 'id' && String(old[k]) !== String(cur[k])) diffs.push(k === 'born' ? [FIELD_LABELS[k], CM.dispDate(old[k]), CM.dispDate(cur[k])] : [FIELD_LABELS[k], old[k], cur[k]]); });
+    [['pos', 'Position', CM.POS_L], ['attr', 'Attribute', CM.ATT_L], ['men', 'Mental', CM.MEN_L]].forEach(([key, lbl, names]) =>
+      old[key].forEach((v, i) => { if (v !== cur[key][i]) diffs.push([`${lbl} · ${names[i]}`, v, cur[key][i]]); }));
+    if (old.id !== cur.id) renumbered++;
+    if (diffs.length) modified.push({ old, cur, diffs });
+  });
+  const removed = [...baseline].filter(([u]) => !seen.has(u)).map(([, j]) => JSON.parse(j));
+  return { added, modified, removed, renumbered, total: added.length + modified.length + removed.length + renumbered };
+}
+const CAP = 150;
+function reviewChanges(ch, target) {
+  return new Promise(res => {
+    const v = x => (x === '' || x == null) ? '<i>(empty)</i>' : esc(x);
+    const line = o => `<span class="nm">${esc(CM.dispName(o))}</span><span class="sub">#${o.id} · ${o.entry} · ${esc(o.nation)}${o.club ? ' · ' + esc(o.club) : ''} · CA ${o.entry_ca} / PA ${o.pa}</span>`;
+    const more = n => n > CAP ? `<div class="rv-more">…and ${n - CAP} more</div>` : '';
+    let body = '';
+    if (ch.added.length) body += `<div class="rv-sec add"><h4>＋ Added (${ch.added.length})</h4>` +
+      ch.added.slice(0, CAP).map(o => `<div class="rv-item"><div class="sum">${line(o)}</div></div>`).join('') + more(ch.added.length) + '</div>';
+    if (ch.modified.length) body += `<div class="rv-sec mod"><h4>✎ Modified (${ch.modified.length})</h4>` +
+      ch.modified.slice(0, CAP).map(m => `<details class="rv-item"${ch.modified.length <= 4 ? ' open' : ''}><summary>${line(m.cur)}<span class="cnt">${m.diffs.length} change${m.diffs.length > 1 ? 's' : ''}</span></summary>` +
+        `<div class="rv-diffs">${m.diffs.map(([k, o, n]) => `<span class="k">${esc(k)}</span><span><span class="o">${v(o)}</span><span class="arrow">→</span><span class="n">${v(n)}</span></span>`).join('')}</div></details>`).join('') +
+      more(ch.modified.length) + '</div>';
+    if (ch.removed.length) body += `<div class="rv-sec rem"><h4>− Removed (${ch.removed.length})</h4>` +
+      ch.removed.slice(0, CAP).map(o => `<div class="rv-item"><div class="sum">${line(o)}</div></div>`).join('') + more(ch.removed.length) + '</div>';
+    if (!body) body = '<div class="rv-more">Only ID renumbering will be applied.</div>';
+    $('rvBody').innerHTML = body; $('rvBody').scrollTop = 0;
+    $('rvSub').textContent = `The following changes will be written to ${target}.`;
+    $('rvTarget').textContent = ch.renumbered ? `ℹ ${ch.renumbered} player${ch.renumbered > 1 ? 's' : ''} will get a new ID (file is re-sorted by Entry → Born → ID)` : '';
+    $('rvChips').innerHTML =
+      (ch.added.length ? `<span class="chip add">＋ ${ch.added.length} added</span>` : '') +
+      (ch.modified.length ? `<span class="chip mod">✎ ${ch.modified.length} modified</span>` : '') +
+      (ch.removed.length ? `<span class="chip rem">− ${ch.removed.length} removed</span>` : '') +
+      (ch.renumbered ? `<span class="chip info"># ${ch.renumbered} renumbered</span>` : '');
+    $('reviewBg').classList.add('show'); $('rvYes').focus();
+    const done = r => { $('reviewBg').classList.remove('show'); $('rvYes').onclick = $('rvNo').onclick = null; res(r); };
+    $('rvYes').onclick = () => done(true); $('rvNo').onclick = () => done(false);
+  });
+}
+
+/* ---------- file I/O ---------- */
+function loadBytes(u8, name, path) {
+  const { players, skipped, badDates, version } = CM.parseTsv(u8);
+  uidN = 0; list = players.map(decorate); sel.clear(); anchor = cursor = -1;
+  filePath = path || null; fileName = name; sortKey = null; paintHeader();
+  snapshot(); fillFilters(); setDirty(false); refresh(); $('grid').scrollTop = 0; renderRows();
+  const warn = [];
+  if (skipped) warn.push(`${skipped} malformed line${skipped > 1 ? 's' : ''} skipped`);
+  const nBad = list.filter(p => p._err.length).length;
+  if (nBad) warn.push(`${nBad} player${nBad > 1 ? 's have' : ' has'} problems the game would reject (Type → ⚠ With problems)`);
+  if (version !== null && version !== CM.FILE_VERSION) warn.push(`file format version ${version}, this editor expects ${CM.FILE_VERSION}`);
+  if (version === null && list.length) warn.push('no #bosman-real-players header');
+  setStatus(`Loaded ${list.length} players from ${name}` + (warn.length ? ` – ⚠ ${warn.join(' · ')}` : '.'), warn.length > 0);
+}
+async function openFile() {
+  if (dirty && !await confirmBox('Discard unsaved changes?', 'Opening another file will discard your unsaved changes.', 'Discard & open')) return;
+  const r = await api.openFile(); if (!r) return;
+  if (r.error) return setStatus('Could not open file: ' + r.error, true);
+  loadBytes(r.data, r.name, r.path);
+}
+async function saveFile(asNew) {
+  if (!list.length) return setStatus('Nothing to save – the list is empty.', true);
+  const bad = list.filter(p => p._err.length);
+  if (bad.length) {
+    const ex = bad.slice(0, 3).map(p => `• ${p._name}: ${p._err[0][1]}`).join('\n');
+    const show = await confirmBox(`Cannot save – ${bad.length} player${bad.length > 1 ? 's' : ''} with problems`,
+      `The game rejects the WHOLE file if a single row breaks its rules, so nothing was saved.\n\n${ex}${bad.length > 3 ? `\n…and ${bad.length - 3} more` : ''}`, 'Show them');
+    if (show) showProblems();
+    return setStatus(`Not saved: fix ${bad.length} player${bad.length > 1 ? 's' : ''} marked ⚠ first.`, true);
+  }
+  const ch = computeChanges();
+  if (!ch.total && !asNew && filePath) { setDirty(false); return setStatus('No changes to save.'); }
+  let target = asNew ? null : filePath;
+  if (!target) { target = await api.pickSavePath(fileName && fileName !== 'Untitled' ? fileName : 'real_players.tsv'); if (!target) return setStatus('Save cancelled.'); }
+  const tName = target.split(/[\\/]/).pop();
+  if (ch.total && !await reviewChanges(ch, tName)) return setStatus('Save cancelled.');
+  // Write a sorted + renumbered copy first; only touch the list once the file is really on disk
+  const out = [...list].sort(saveOrder).map((p, i) => ({ ...cleanPlayer(p), id: i }));
+  const r = await api.saveFile({ data: CM.buildTsv(out), path: target });
+  if (!r) return setStatus('Save cancelled.');
+  if (r.error) return setStatus('Could not save: ' + r.error, true);
+  sortList(true);
+  filePath = r.path; fileName = r.name; snapshot(); setDirty(false);
+  setStatus(`Saved ${list.length} players to ${r.path} (ANSI / Unix LF).`);
+}
+const saveOrder = (a, b) => (a.entry - b.entry) || String(a.born).localeCompare(String(b.born)) || (a.id - b.id);
+function sortList(silent) {
+  list.sort(saveOrder);
+  list.forEach((p, i) => { p.id = i; decorate(p); });
+  setDirty(true); refresh();
+  if (!silent) setStatus(`Sorted ${list.length} players (Entry → Born → ID) and renumbered IDs.`);
+}
+
+function showProblems() {
+  Object.assign(F, { q: '', year: '', nation: '', pos: 'err', ca: 0, pa: 0 });
+  $('qSearch').value = ''; $('qYear').value = ''; $('qNation').value = ''; $('qPos').value = 'err'; $('qCA').value = ''; $('qPA').value = '';
+  refresh(); $('grid').scrollTop = 0; renderRows();
+}
+
+/* ---------- player windows ---------- */
+function editorLists() {
+  const nations = new Set(), clubs = new Set();
+  list.forEach(p => { [p.nation, p.nation2, p.club_nation].forEach(v => v && nations.add(v)); if (p.club) clubs.add(p.club); });
+  const s = a => [...a].sort((x, y) => x.localeCompare(y));
+  return { nations: s(nations), clubs: s(clubs) };
+}
+function openEditor(init) { api.openEditor({ ...init, lists: editorLists() }); }
+function addPlayer() { openEditor({ uid: 'p' + (++uidN), player: null, isNew: true, nextId: nextId() }); }
+function editSelected() {
+  const ps = selectedPlayers(); if (ps.length !== 1) return;
+  openEditor({ uid: ps[0]._uid, player: cleanPlayer(ps[0]), isNew: false, nextId: nextId() });
+}
+function duplicateSelected() {
+  const ps = selectedPlayers(); if (ps.length !== 1) return;
+  const id = nextId();
+  openEditor({ uid: 'p' + (++uidN), player: { ...cleanPlayer(ps[0]), id }, isNew: true, nextId: id });
+}
+async function deleteSelected() {
+  const ps = selectedPlayers(); if (!ps.length) return;
+  const what = ps.length === 1 ? `"${ps[0]._name}"` : `${ps.length} selected players`;
+  if (!await confirmBox('Delete player' + (ps.length > 1 ? 's' : '') + '?', `${what} will be removed from the list. This cannot be undone.`, 'Delete')) return;
+  const del = new Set(ps.map(p => p._uid));
+  list = list.filter(p => !del.has(p._uid)); sel.clear(); anchor = cursor = -1;
+  fillFilters(); setDirty(true); refresh();
+  setStatus(`Deleted ${ps.length} player${ps.length > 1 ? 's' : ''}.`);
+}
+if (window.api) api.onPlayerSaved(({ uid, player }) => {
+  player._uid = uid; decorate(player);
+  const i = list.findIndex(x => x._uid === uid);
+  const isNewOne = i < 0;
+  if (!isNewOne) list[i] = player; else list.push(player);
+  if (!fileName) { fileName = 'Untitled'; }
+  setDirty(true); fillFilters(); sel = new Set([uid]); refresh();
+  const vi = view.findIndex(x => x._uid === uid);
+  if (vi >= 0) { anchor = cursor = vi; ensureVisible(vi); renderRows(); }
+  setStatus(`${isNewOne ? 'Added' : 'Updated'} player: ${player._name}` + (vi < 0 ? ' (hidden by current filters)' : ''));
+});
+
+/* ---------- wiring ---------- */
+buildHeader(); paintHeader(); refresh(); updateChip();
+$('bOpen').onclick = openFile; $('bSave').onclick = () => saveFile(false); $('bSaveAs').onclick = () => saveFile(true);
+$('bAdd').onclick = addPlayer; $('bEdit').onclick = editSelected; $('bDup').onclick = duplicateSelected;
+$('bAbout').onclick = () => { $('aboutBg').classList.add('show'); $('aboutOk').focus(); };
+$('aboutOk').addEventListener('click', () => $('aboutBg').classList.remove('show'));
+$('aboutBg').addEventListener('mousedown', e => { if (e.target.id === 'aboutBg') $('aboutBg').classList.remove('show'); });
+$('bDel').onclick = deleteSelected; $('bSort').onclick = () => sortList(false);
+$('qSearch').oninput = e => { F.q = e.target.value; refresh(); $('grid').scrollTop = 0; renderRows(); };
+$('qYear').onchange = e => { F.year = e.target.value; refresh(); };
+$('qNation').onchange = e => { F.nation = e.target.value; refresh(); };
+$('qPos').onchange = e => { F.pos = e.target.value; refresh(); };
+$('qCA').oninput = e => { F.ca = parseInt(e.target.value, 10) || 0; refresh(); };
+$('qPA').oninput = e => { F.pa = parseInt(e.target.value, 10) || 0; refresh(); };
+$('cProbWrap').onclick = showProblems;
+function paintTheme() { const t = CM.getTheme(); document.querySelectorAll('#qTheme button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); }
+document.querySelectorAll('#qTheme button').forEach(b => b.onclick = () => { CM.setTheme(b.dataset.t); paintTheme(); });
+CM.setTheme(CM.getTheme()); paintTheme();   // tell the main process, for the background of new windows
+// The main process asks before the window closes with unsaved work
+let closeAsked = false;
+api.onConfirmClose(async ({ mainDirty, editors }) => {
+  if (closeAsked) return; closeAsked = true;
+  const parts = [];
+  if (mainDirty) parts.push('• changes that have not been saved to ' + (fileName || 'real_players.tsv'));
+  if (editors) parts.push(`• ${editors} player window${editors > 1 ? 's' : ''} with edits that were not saved to the list`);
+  const ok = await confirmBox('You have unsaved work', parts.join('\n') + '\n\nExit anyway and lose them?', 'Exit without saving');
+  closeAsked = false;
+  if (ok) api.closeConfirmed();
+});
+$('bReset').onclick = () => {
+  Object.assign(F, { q: '', year: '', nation: '', pos: '', ca: 0, pa: 0 });
+  $('qSearch').value = ''; $('qYear').value = ''; $('qNation').value = ''; $('qPos').value = ''; $('qCA').value = ''; $('qPA').value = ''; refresh();
+};
+
+document.addEventListener('keydown', e => {
+  const openDlg = document.querySelector('.modal-bg.show');
+  if (openDlg) { if (e.key === 'Escape') { const c = openDlg.querySelector('[data-cancel]'); if (c) c.click(); else openDlg.classList.remove('show'); } return; }
+  if (e.key === 'F1') { e.preventDefault(); $('bAbout').click(); return; }
+  const inField = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
+  const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (ctrl && k === 's') { e.preventDefault(); saveFile(e.shiftKey); return; }
+  if (ctrl && k === 'o') { e.preventDefault(); openFile(); return; }
+  if (ctrl && k === 'n') { e.preventDefault(); addPlayer(); return; }
+  if (ctrl && k === 'f') { e.preventDefault(); $('qSearch').focus(); $('qSearch').select(); return; }
+  if (ctrl && k === 'd' && !inField) { e.preventDefault(); duplicateSelected(); return; }
+  if (inField) { if (e.key === 'Escape') { document.activeElement.blur(); $('grid').focus(); } return; }
+  if (ctrl && k === 'a') { e.preventDefault(); view.forEach(p => sel.add(p._uid)); paintSelection(); updateButtons(); return; }
+  const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 15, PageUp: -15 }[e.key];
+  if (step) { e.preventDefault(); selectIdx(Math.max(0, Math.min(view.length - 1, (cursor < 0 ? (step > 0 ? -1 : view.length) : cursor) + step)), { shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, fromKeyboard: true }); }
+  else if (e.key === 'Home') { e.preventDefault(); selectIdx(0, { fromKeyboard: true, shiftKey: e.shiftKey }); }
+  else if (e.key === 'End') { e.preventDefault(); selectIdx(view.length - 1, { fromKeyboard: true, shiftKey: e.shiftKey }); }
+  else if (e.key === 'Enter') { e.preventDefault(); editSelected(); }
+  else if (e.key === 'Delete') { e.preventDefault(); deleteSelected(); }
+});
+
+/* Drag & drop of a .tsv file */
+let depth = 0;
+window.addEventListener('dragenter', e => { e.preventDefault(); depth++; $('drop').classList.add('show'); });
+window.addEventListener('dragleave', e => { e.preventDefault(); if (--depth <= 0) { depth = 0; $('drop').classList.remove('show'); } });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', async e => {
+  e.preventDefault(); depth = 0; $('drop').classList.remove('show');
+  const f = e.dataTransfer.files[0]; if (!f) return;
+  if (dirty && !await confirmBox('Discard unsaved changes?', 'Opening another file will discard your unsaved changes.', 'Discard & open')) return;
+  const buf = new Uint8Array(await f.arrayBuffer());
+  loadBytes(buf, f.name, window.api ? api.getPathForFile(f) : null);
+});
+</script>
+</body>
+</html>

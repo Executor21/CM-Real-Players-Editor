@@ -1,0 +1,46 @@
+{
+  "name": "cm0102-real-players-editor",
+  "version": "1.1.2",
+  "description": "CM Real Players Editor (Bosman Edition) for Championship Manager 01/02 Bosman Edition 0.8.0+",
+  "main": "main.js",
+  "author": "Executor21",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable --x64"
+  },
+  "build": {
+    "appId": "com.cm0102.realplayerseditor",
+    "productName": "CM Real Players Editor (Bosman Edition)",
+    "win": {
+      "target": "portable",
+      "signAndEditExecutable": false,
+      "icon": "icon.ico"
+    },
+    "portable": {
+      "artifactName": "CM Real Players Editor.exe"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "player.html",
+      "common.js",
+      "model.js",
+      "common.css",
+      "icon.png",
+      "icon.ico",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "afterPack": "afterPack.js",
+    "copyright": "© 2026 Executor21"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "resedit": "^2.0.3"
+  }
+}
