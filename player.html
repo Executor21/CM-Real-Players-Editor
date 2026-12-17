@@ -453,6 +453,7 @@ if (window.api) api.onConfirmClose(showDlg);
   const d = window.api ? await api.getInit() : null; if (!d) return;
   uid = d.uid; isNew = d.isNew;
   const opt = v => `<option value="${CM.esc(v)}">`;
+  CM.setExtraNations(d.lists?.extraNations || []);
   $('dlNations').innerHTML = (d.lists?.nations || []).map(opt).join('');
   $('dlClubs').innerHTML = (d.lists?.clubs || []).map(opt).join('');
   if (d.player) load(d.player); else defaults(d.nextId);

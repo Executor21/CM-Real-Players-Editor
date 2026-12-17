@@ -19,7 +19,7 @@ function dirtyEditorCount() { let n = 0; for (const e of editors.values()) if (e
 function createMain() {
   mainWin = new BrowserWindow({
     width: 1500, height: 920, minWidth: 1050, minHeight: 600, backgroundColor: BG.dark,
-    title: 'CM Real Players Editor (Bosman Edition)', icon: ICON, autoHideMenuBar: true, webPreferences: WEBPREFS
+    title: 'CM Real Players Editor (Bosman Edition)', icon: ICON, webPreferences: WEBPREFS
   });
   mainWin.loadFile(path.join(__dirname, 'index.html'));
   // Unsaved work: the window shows its own dialog (same look as the app) and answers with 'close-confirmed'
@@ -46,6 +46,16 @@ ipcMain.handle('open-file', async (e) => {
     return { path: p, name: path.basename(p), data: new Uint8Array(fs.readFileSync(p)) };
   } catch (err) { return { error: String(err.message || err) }; }
 });
+
+/* The game reads real_players.tsv only together with real_player_clubs.tsv and real_player_nations.tsv from the same
+   folder (Bosman real_players.c load_list): if one of them is missing, no real player joins. */
+function companions(file) {
+  const dir = path.dirname(file), out = { dir, clubs: false, nations: null };
+  try { out.clubs = fs.statSync(path.join(dir, 'real_player_clubs.tsv')).isFile(); } catch {}
+  try { out.nations = new Uint8Array(fs.readFileSync(path.join(dir, 'real_player_nations.tsv'))); } catch {}
+  return out;
+}
+ipcMain.handle('companions', (_e, file) => (file ? companions(String(file)) : null));
 
 ipcMain.handle('pick-save-path', async (e, suggestedName) => {
   const win = BrowserWindow.fromWebContents(e.sender);
@@ -116,8 +126,53 @@ ipcMain.on('close-confirmed', (e) => {
 });
 ipcMain.on('set-theme', (_e, t) => {
   theme = BG[t] ? t : 'dark';
+  const m = Menu.getApplicationMenu(), mi = m && m.getMenuItemById(theme === 'light' ? 'themeLight' : 'themeDark');
+  if (mi) mi.checked = true;
   for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.setBackgroundColor(BG[theme]);
 });
 
-app.whenReady().then(() => { Menu.setApplicationMenu(null); createMain(); });
+/* Menu bar of the main window (player windows have none). The shortcuts are shown in the menu but handled by the
+   window itself (registerAccelerator: false), so they keep working exactly as before, e.g. Delete inside a text field. */
+const MENU_ITEMS = ['save', 'saveAs', 'edit', 'dup', 'del', 'sort', 'selAll'];
+function sendMenu(action) { if (mainWin && !mainWin.isDestroyed()) { mainWin.webContents.send('menu', action); } }
+function buildMenu() {
+  const it = (id, label, accel, extra) => ({ id, label, accelerator: accel || undefined, registerAccelerator: false, click: () => sendMenu(id), ...extra });
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { label: '&File', submenu: [
+      it('open', '&Open...', 'CmdOrCtrl+O'),
+      it('save', '&Save', 'CmdOrCtrl+S', { enabled: false }),
+      it('saveAs', 'Save &As...', 'CmdOrCtrl+Shift+S', { enabled: false }),
+      { type: 'separator' },
+      { label: 'E&xit', click: () => { if (mainWin && !mainWin.isDestroyed()) mainWin.close(); else app.quit(); } }
+    ] },
+    { label: '&Edit', submenu: [
+      it('add', '&Add Player...', 'CmdOrCtrl+N'),
+      it('edit', '&Edit Player...', 'Enter', { enabled: false }),
+      it('dup', '&Duplicate Player...', 'CmdOrCtrl+D', { enabled: false }),
+      it('del', 'De&lete', 'Delete', { enabled: false }),
+      { type: 'separator' },
+      it('selAll', 'Select A&ll', 'CmdOrCtrl+A', { enabled: false }),
+      it('find', '&Find...', 'CmdOrCtrl+F'),
+      { type: 'separator' },
+      it('sort', '&Sort && Renumber', null, { enabled: false })
+    ] },
+    { label: '&View', submenu: [
+      it('problems', 'Only Players with &Problems'),
+      it('resetFilters', '&Reset Filters'),
+      { type: 'separator' },
+      it('themeDark', '&Dark theme', null, { type: 'radio', checked: theme === 'dark' }),
+      it('themeLight', '&Light theme', null, { type: 'radio', checked: theme === 'light' })
+    ] },
+    { label: '&Help', submenu: [
+      it('about', '&About CM Real Players Editor', 'F1')
+    ] }
+  ]));
+}
+function setMenuState(st) {
+  const m = Menu.getApplicationMenu(); if (!m || !st) return;
+  for (const id of MENU_ITEMS) { const mi = m.getMenuItemById(id); if (mi) mi.enabled = !!st[id]; }
+}
+ipcMain.on('menu-state', (_e, st) => setMenuState(st));
+
+app.whenReady().then(() => { buildMenu(); createMain(); });
 app.on('window-all-closed', () => app.quit());

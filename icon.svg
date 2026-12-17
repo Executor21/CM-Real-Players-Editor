@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<defs>
+<linearGradient id="card" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f8fe6"/><stop offset="1" stop-color="#27b9a0"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#f0a81e"/></linearGradient>
+</defs>
+<!-- player card -->
+<path d="M50 22 H190 Q204 22 204 36 V196 Q204 206 196 210 L120 244 L44 210 Q36 206 36 196 V36 Q36 22 50 22 Z" fill="url(#card)" stroke="#0f1626" stroke-width="8"/>
+<path d="M56 40 H184 V190 L120 220 L56 190 Z" fill="#0f1626" opacity=".18"/>
+<!-- silhouette -->
+<circle cx="120" cy="92" r="30" fill="#ffffff"/>
+<path d="M62 186 Q62 132 120 130 Q178 132 178 186 L120 212 Z" fill="#ffffff"/>
+<text x="120" y="176" font-family="Arial Black,Arial" font-weight="900" font-size="38" text-anchor="middle" fill="#27b9a0">10</text>
+<!-- star = future talent -->
+<path d="M66 34 l7 14 15 2 -11 11 3 15 -14 -7 -14 7 3 -15 -11 -11 15 -2z" fill="url(#gold)" stroke="#0f1626" stroke-width="4" transform="translate(-6,8) scale(.95)"/>
+<!-- pencil -->
+<g transform="translate(190,162) rotate(45) scale(.85)">
+<rect x="-14" y="-78" width="28" height="92" rx="4" fill="#ffb84d" stroke="#0f1626" stroke-width="7"/>
+<rect x="-14" y="-78" width="28" height="18" rx="4" fill="#ff6b6b" stroke="#0f1626" stroke-width="7"/>
+<path d="M-14 14 L0 42 L14 14 Z" fill="#f5deb3" stroke="#0f1626" stroke-width="7" stroke-linejoin="round"/>
+<path d="M-5 32 L0 42 L5 32 Z" fill="#0f1626"/>
+</g>
+</svg>

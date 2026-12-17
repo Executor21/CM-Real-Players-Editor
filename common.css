@@ -52,3 +52,4 @@ select option { background: var(--panel); color: var(--text); }
 .modal { width: min(440px, 90vw); padding: 22px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
 .modal h3 { margin: 0 0 8px; } .modal p { color: var(--muted); margin: 0 0 18px; line-height: 1.5; }
 .modal .row { display: flex; gap: 8px; justify-content: flex-end; }
+[hidden] { display: none !important; }

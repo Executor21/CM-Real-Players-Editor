@@ -97,13 +97,49 @@
   const LABELS = { id: 'ID', entry: 'Entry Year', first: 'First Name', second: 'Second Name', common: 'Common Name', born: 'Date of Birth',
     nation: 'Nation', nation2: 'Second Nation', club: 'Club', club_nation: 'Club Nation', entry_ca: 'Entry CA', pa: 'PA', attr_ca: 'Attr CA', max_ca: 'Max CA' };
   const NAME_MAX = 50;
+  /* The game compares names as Bosman real_players_rule.c fold() does: no case, no accents (code page 1252) */
+  const FOLD_HIGH = 'aaaaaaaceeeeiiiidnooooo*ouuuuypsaaaaaaaceeeeiiiidnooooo*ouuuuypy';
+  function foldName(v) {
+    let o = '';
+    for (const ch of String(v)) {
+      const b = REV[ch.charCodeAt(0)];
+      if (b === undefined) { o += ch.toLowerCase(); continue; }
+      o += b >= 0xc0 ? FOLD_HIGH[b - 0xc0] : (b === 0x8a || b === 0x9a) ? 's' : (b === 0x8e || b === 0x9e) ? 'z' : b === 0x9f ? 'y'
+         : String.fromCharCode(b >= 65 && b <= 90 ? b + 32 : b);
+    }
+    return o;
+  }
+  /* real_player_nations.tsv: "#bosman-real-player-nations\t1\t<count>", "nation\tother_name", then the rows. null if not that file */
+  function parseNations(u8) {
+    const lines = bytesToAnsi(u8).replace(/\r/g, '').split('\n');
+    if (!/^#bosman-real-player-nations\t/.test(lines[0] || '') || lines[1] !== 'nation\tother_name') return null;
+    const n = parseInt(lines[0].split('\t')[2], 10), out = [];
+    for (let i = 2; i < lines.length && out.length < n; i++) {
+      const c = lines[i].split('\t'); if (c.length !== 2) return null;
+      out.push({ nation: c[0], other: c[1] });
+    }
+    return out.length === n ? out : null;
+  }
+  let extraNations = [];            // rows of the real_player_nations.tsv next to the opened file
+  function setExtraNations(rows) { extraNations = Array.isArray(rows) ? rows : []; }
+  function knownNation(v) {
+    const f = foldName(v), known = (g.CMModel && g.CMModel.KNOWN_NATIONS) || [];
+    return known.some(x => foldName(x) === f) || extraNations.some(r => foldName(r.nation) === f || foldName(r.other) === f);
+  }
+
   const okInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
   function playerProblems(p) {
     const errors = [], warnings = [];
     if (!String(p.second || '').trim() && !String(p.common || '').trim())
       errors.push(['second', 'Needs a Second Name or a Common Name (a First Name alone is rejected by the game).']);
-    for (const k of ['first', 'second', 'common', 'nation', 'nation2', 'club', 'club_nation'])
-      if (String(p[k] || '').length > NAME_MAX) errors.push([k, `${LABELS[k]} is longer than ${NAME_MAX} characters.`]);
+    for (const k of ['first', 'second', 'common', 'nation', 'nation2', 'club', 'club_nation']) {
+      const v = String(p[k] || '');
+      if (v.length > NAME_MAX) errors.push([k, `${LABELS[k]} is longer than ${NAME_MAX} characters.`]);
+      // the file is Windows-1252: a letter it does not have would be saved as "?" and the game would not find the name
+      const bad = [...new Set(Array.from(v).filter(ch => REV[ch.charCodeAt(0)] === undefined || ch.length > 1))];
+      if (bad.length) errors.push([k, `${LABELS[k]} has letters the game does not have (${bad.join(' ')}) - write them without the accent (e.g. L for Ł, c for ć).`]);
+      if (/[\t\r\n"]/.test(v)) errors.push([k, `${LABELS[k]} cannot hold a tab, a line break or a quote.`]);
+    }
     if (!okInt(p.entry, 2002, 3000)) errors.push(['entry', 'Entry Year must be between 2002 and 3000.']);
     if (!toIsoDate(p.born)) errors.push(['born', 'Date of Birth must be a real date (DD-MM-YYYY), year 1900–2100.']);
     for (const k of ['entry_ca', 'pa', 'attr_ca', 'max_ca'])
@@ -116,7 +152,9 @@
     const known = g.CMModel && g.CMModel.KNOWN_NATIONS;
     if (known) for (const k of ['nation', 'nation2', 'club_nation']) {
       const v = String(p[k] || '').trim();
-      if (v && !known.includes(v)) warnings.push([k, `${LABELS[k]} "${v}" is not used by any player of the 0.8.0 list – check the spelling (the game must know it).`]);
+      if (!v) continue;
+      if (!knownNation(v)) warnings.push([k, `${LABELS[k]} "${v}" is not used by any player of the 0.8.0 list` +
+        (extraNations.length ? ' nor named in real_player_nations.tsv' : '') + ' – check the spelling (the game must know it).']);
     }
     if (String(p.club || '').trim() && !String(p.club_nation || '').trim())
       warnings.push(['club_nation', 'Club has no Club Nation – the game matches the club by both, so he will go to a club of his nation.']);
@@ -158,5 +196,5 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   g.CM = { POS_L, POS_S, MEN_L, ATT_L, ATT_GROUPS, ATT_IDX, FIELDS, FILE_VERSION, bytesToAnsi, ansiToBytes, hexToArr, arrToHex,
-           parseTsv, buildTsv, LABELS, getTheme, setTheme, NAME_MAX, playerProblems, isGK, dispName, fullName, initials, posSummary, esc, intOr, toIsoDate, dispDate };
+           parseTsv, buildTsv, LABELS, foldName, parseNations, setExtraNations, getTheme, setTheme, NAME_MAX, playerProblems, isGK, dispName, fullName, initials, posSummary, esc, intOr, toIsoDate, dispDate };
 })(window);
