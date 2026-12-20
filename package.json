@@ -9,7 +9,9 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win portable --x64",
-    "dist32": "electron-builder --win portable --ia32"
+    "dist32": "electron-builder --win portable --ia32",
+    "dist:win7": "electron-builder --win portable --x64 -c.electronVersion=22.3.27",
+    "dist32:win7": "electron-builder --win portable --ia32 -c.electronVersion=22.3.27"
   },
   "build": {
     "appId": "com.cm0102.realplayerseditor",

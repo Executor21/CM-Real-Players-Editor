@@ -1,6 +1,7 @@
 # Changelog — CM Real Players Editor
 
 ## 1.3
+- **Windows 7 / 8 / 8.1 builds** (Electron 22, the last version that runs there): `... Win7 x64.exe` and `... Win7 x32.exe` next to the normal ones. Same program and version; build them with `npm run dist:win7` and `npm run dist32:win7`.
 - **The buttons moved to a side panel** (File, Players, Options), grouped like the sidebar of CM Database Tool 3.1; the filters stay at the top.
 - The settings folder is now `%APPDATA%\CM Real Players Editor` (it was `cm0102-real-players-editor`; the old one is copied over once). The program is called "CM Real Players Editor" everywhere.
 - **One look for all the tools.** The same About window everywhere (name, version, short description, free and open source note with a link to the repository, and `© 2026 Executor21` last). Every label, button and heading starts each word with a capital letter, menus included.
