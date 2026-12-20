@@ -1,7 +1,15 @@
-const { app, BrowserWindow, Menu, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
+const APP_NAME = 'CM Real Players Editor';
+app.setName(APP_NAME);
+// settings in %APPDATA%\CM Real Players Editor (1.2.0 and older used %APPDATA%\cm0102-real-players-editor: copied over once)
+{
+  const dest = path.join(app.getPath('appData'), APP_NAME), old = path.join(app.getPath('appData'), 'cm0102-real-players-editor');
+  try { if (!fs.existsSync(dest) && fs.existsSync(old)) fs.cpSync(old, dest, { recursive: true }); } catch (e) {}
+  app.setPath('userData', dest);
+}
 const ICON = path.join(__dirname, 'icon.png');
 const WEBPREFS = { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.js') };
 let mainWin = null;
@@ -19,7 +27,7 @@ function dirtyEditorCount() { let n = 0; for (const e of editors.values()) if (e
 function createMain() {
   mainWin = new BrowserWindow({
     width: 1500, height: 920, minWidth: 1050, minHeight: 600, backgroundColor: BG.dark,
-    title: 'CM Real Players Editor (Bosman Edition)', icon: ICON, webPreferences: WEBPREFS
+    title: APP_NAME, icon: ICON, webPreferences: WEBPREFS
   });
   mainWin.loadFile(path.join(__dirname, 'index.html'));
   // Unsaved work: the window shows its own dialog (same look as the app) and answers with 'close-confirmed'
@@ -139,29 +147,29 @@ function buildMenu() {
   const it = (id, label, accel, extra) => ({ id, label, accelerator: accel || undefined, registerAccelerator: false, click: () => sendMenu(id), ...extra });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: '&File', submenu: [
-      it('open', '&Open...', 'CmdOrCtrl+O'),
+      it('open', '&Open…', 'CmdOrCtrl+O'),
       it('save', '&Save', 'CmdOrCtrl+S', { enabled: false }),
-      it('saveAs', 'Save &As...', 'CmdOrCtrl+Shift+S', { enabled: false }),
+      it('saveAs', 'Save &As…', 'CmdOrCtrl+Shift+S', { enabled: false }),
       { type: 'separator' },
       { label: 'E&xit', click: () => { if (mainWin && !mainWin.isDestroyed()) mainWin.close(); else app.quit(); } }
     ] },
     { label: '&Edit', submenu: [
-      it('add', '&Add Player...', 'CmdOrCtrl+N'),
-      it('edit', '&Edit Player...', 'Enter', { enabled: false }),
-      it('dup', '&Duplicate Player...', 'CmdOrCtrl+D', { enabled: false }),
-      it('del', 'De&lete', 'Delete', { enabled: false }),
+      it('add', '&Add Player…', 'CmdOrCtrl+N'),
+      it('edit', '&Edit Player…', 'Enter', { enabled: false }),
+      it('dup', '&Duplicate Player…', 'CmdOrCtrl+D', { enabled: false }),
+      it('del', 'De&lete Player', 'Delete', { enabled: false }),
       { type: 'separator' },
       it('selAll', 'Select A&ll', 'CmdOrCtrl+A', { enabled: false }),
-      it('find', '&Find...', 'CmdOrCtrl+F'),
+      it('find', '&Find…', 'CmdOrCtrl+F'),
       { type: 'separator' },
       it('sort', '&Sort && Renumber', null, { enabled: false })
     ] },
     { label: '&View', submenu: [
-      it('problems', 'Only Players with &Problems'),
+      it('problems', 'Only Players With &Problems'),
       it('resetFilters', '&Reset Filters'),
       { type: 'separator' },
-      it('themeDark', '&Dark theme', null, { type: 'radio', checked: theme === 'dark' }),
-      it('themeLight', '&Light theme', null, { type: 'radio', checked: theme === 'light' })
+      it('themeDark', '&Dark Theme', null, { type: 'radio', checked: theme === 'dark' }),
+      it('themeLight', '&Light Theme', null, { type: 'radio', checked: theme === 'light' })
     ] },
     { label: '&Help', submenu: [
       it('about', '&About CM Real Players Editor', 'F1')
@@ -172,6 +180,7 @@ function setMenuState(st) {
   const m = Menu.getApplicationMenu(); if (!m || !st) return;
   for (const id of MENU_ITEMS) { const mi = m.getMenuItemById(id); if (mi) mi.enabled = !!st[id]; }
 }
+ipcMain.on('open-link', (_e, u) => { if (/^https:\/\/github\.com\/Executor21\//.test(String(u))) shell.openExternal(String(u)); });
 ipcMain.on('menu-state', (_e, st) => setMenuState(st));
 
 app.whenReady().then(() => { buildMenu(); createMain(); });

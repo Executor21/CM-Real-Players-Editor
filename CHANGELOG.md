@@ -1,5 +1,11 @@
 # Changelog — CM Real Players Editor
 
+## 1.3
+- **The buttons moved to a side panel** (File, Players, Options), grouped like the sidebar of CM Database Tool 3.1; the filters stay at the top.
+- The settings folder is now `%APPDATA%\CM Real Players Editor` (it was `cm0102-real-players-editor`; the old one is copied over once). The program is called "CM Real Players Editor" everywhere.
+- **One look for all the tools.** The same About window everywhere (name, version, short description, free and open source note with a link to the repository, and `© 2026 Executor21` last). Every label, button and heading starts each word with a capital letter, menus included.
+- Rounded version number (1.3).
+
 ## 1.2.0
 - Menu bar in the main window (File, Edit, View, Help), like the other tools; shortcuts shown in the menu, unusable items greyed out.
 - The "files missing next to real_players.tsv" message has only an OK button.

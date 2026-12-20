@@ -2,33 +2,36 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>CM Real Players Editor (Bosman Edition)</title>
+<title>CM Real Players Editor</title>
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="stylesheet" href="common.css">
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('rpe-theme') === 'light' ? 'light' : 'dark'; } catch (e) {}</script>
 <style>
-  .toolbar { display: flex; align-items: center; gap: 5px; padding: 10px 14px; background: var(--side); border-bottom: 1px solid var(--line); flex-wrap: nowrap; overflow: hidden; }
-  .toolbar > * { flex-shrink: 0; } .toolbar > .file-chip { flex-shrink: 1; min-width: 90px; } .toolbar > .spacer { flex-shrink: 1; min-width: 0; }
-  .toolbar button { padding: 6px 10px; font-size: 12.5px; }
-  .brand { display: flex; align-items: center; gap: 10px; margin-right: 8px; }
-  .brand img { width: 34px; height: 34px; }
-  .brand b { font-size: 15px; display: block; line-height: 1.1; } .brand small { color: var(--muted); font-size: 11px; }
-  .sep { width: 1px; align-self: stretch; background: var(--line); margin: 2px 5px; }
-  .spacer { flex: 1; }
-  .file-chip { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); font-size: 12.5px; max-width: 240px; }
-  .file-chip span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .file-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
-  .file-chip.loaded .dot { background: var(--good); box-shadow: 0 0 8px var(--good); }
-  .file-chip.dirty .dot { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
-  .theme-pick { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; margin-right: 4px; }
-  .theme-pick .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .theme-pick .seg button { border: 0; border-radius: 0; padding: 5px 10px; background: var(--panel-2); color: var(--muted); font-size: 12px; }
-  .theme-pick .seg button.on { background: var(--grad); color: var(--grad-text); font-weight: 700; }
-
-  .filterbar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; flex-wrap: wrap; }
+  .app { display: flex; flex: 1; min-height: 0; }
+  .side { width: 200px; flex: none; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 12px 10px; gap: 4px; overflow-y: auto; }
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+  .brand { display: flex; align-items: center; gap: 9px; padding: 2px 4px 10px; }
+  .brand img { width: 36px; height: 36px; }
+  .brand b { font-size: 14px; display: block; line-height: 1.15; } .brand small { color: var(--muted); font-size: 10.5px; }
+  .side .grp { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 12px 10px 4px; font-weight: 600; }
+  .side .nb { display: flex; align-items: center; gap: 10px; width: 100%; background: transparent; border: 0; border-radius: 8px; padding: 7px 10px; text-align: left; color: var(--muted); font-size: 13px; }
+  .side .nb:hover:not(:disabled) { background: var(--panel); color: var(--text); }
+  .side .nb .ic { width: 20px; text-align: center; flex: none; }
+  .side .nb.hot { color: var(--accent); font-weight: 700; }
+  .side .nb.warn:hover:not(:disabled) { color: var(--bad); }
+  .side .langs { display: flex; align-items: center; gap: 4px; margin: 2px 10px 4px; color: var(--muted); font-size: 12px; }
+  .side .langs span { margin-right: auto; }
+  .side .langs button, .side #qTheme button { padding: 4px 8px; font-size: 12px; border-radius: 7px; background: var(--panel-2); color: var(--muted); }
+  .side .langs button.on, .side #qTheme button.on { background: var(--grad); color: var(--grad-text); font-weight: 700; border-color: transparent; }
+  .side-foot { margin-top: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .side-foot .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  .side-foot span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .side-foot.loaded .dot { background: var(--good); box-shadow: 0 0 8px var(--good); }
+  .side-foot.dirty .dot { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+  .filterbar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; flex-wrap: wrap; }
   .filterbar .f { display: flex; align-items: center; gap: 6px; }
   .filterbar label { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
-  .filterbar input[type=text] { width: 290px; } .filterbar select { width: 145px; } .filterbar #qPos { width: 205px; } .filterbar input[type=number] { width: 76px; }
+  .filterbar input[type=text] { width: 200px; } .filterbar select { width: 118px; } .filterbar #qPos { width: 160px; } .filterbar input[type=number] { width: 76px; }
   .counts { margin-left: auto; color: var(--muted); font-size: 12.5px; display: flex; gap: 16px; }
   .counts b { color: var(--text); }
   .counts .probs, .counts .probs b { color: var(--bad); cursor: pointer; }
@@ -76,6 +79,7 @@
   .about h2 { margin: 0 0 12px; font-size: 20px; }
   .about p { margin: 0 0 12px; line-height: 1.55; }
   .about code { background: var(--field); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; color: var(--accent); font-size: 12.5px; }
+  .about a { color: var(--accent); }
   .about .copy { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
   .about .row { justify-content: center; }
   .review { width: min(860px, 94vw); max-height: 88vh; display: flex; flex-direction: column; padding: 0; text-align: left; }
@@ -108,32 +112,34 @@
 </head>
 <body>
 
-<div class="toolbar">
-  <div class="brand"><img src="icon.png" alt=""><div><b>CM Real Players Editor</b><small>Bosman Edition · CM 01/02</small></div></div>
-  <button class="ghost" id="bOpen" title="Ctrl+O">📂 Open</button>
-  <button class="primary" id="bSave" title="Ctrl+S">💾 Save</button>
-  <button class="ghost" id="bSaveAs" title="Ctrl+Shift+S">Save As…</button>
-  <div class="sep"></div>
-  <button class="green" id="bAdd" title="Ctrl+N">＋ Add Player</button>
-  <button class="ghost" id="bEdit" title="Enter / double-click">✎ Edit</button>
-  <button class="ghost" id="bDup" title="Ctrl+D">⧉ Duplicate</button>
-  <button class="red" id="bDel" title="Delete">🗑 Delete</button>
-  <div class="sep"></div>
-  <button class="ghost" id="bSort" title="Sort by Entry → Born → ID and renumber all IDs">↕ Sort &amp; Renumber</button>
-  <div class="spacer"></div>
-  <div class="theme-pick">Theme <div class="seg" id="qTheme"><button data-t="dark" title="Dark theme">🌙 Dark</button><button data-t="light" title="Light theme">☀ Light</button></div></div>
-  <button class="ghost" id="bAbout" title="F1">ⓘ About</button>
-  <div class="file-chip" id="fileChip"><span class="dot"></span><span id="fileName">No file loaded</span></div>
-</div>
+<div class="app">
+<aside class="side">
+  <div class="brand"><img src="icon.png" alt=""><div><b>CM Real Players Editor</b><small>Bosman Edition</small></div></div>
+  <div class="grp">File</div>
+  <button class="nb" id="bOpen" title="Ctrl+O"><span class="ic">📂</span>Open</button>
+  <button class="nb hot" id="bSave" title="Ctrl+S"><span class="ic">💾</span>Save</button>
+  <button class="nb" id="bSaveAs" title="Ctrl+Shift+S"><span class="ic">📄</span>Save As…</button>
+  <div class="grp">Players</div>
+  <button class="nb" id="bAdd" title="Ctrl+N"><span class="ic">＋</span>Add Player</button>
+  <button class="nb" id="bEdit" title="Enter / double-click"><span class="ic">✎</span>Edit</button>
+  <button class="nb" id="bDup" title="Ctrl+D"><span class="ic">⧉</span>Duplicate</button>
+  <button class="nb warn" id="bDel" title="Delete"><span class="ic">🗑</span>Delete</button>
+  <button class="nb" id="bSort" title="Sort by Entry → Born → ID and renumber all IDs"><span class="ic">↕</span>Sort &amp; Renumber</button>
+  <div class="grp">Options</div>
+  <div class="langs"><span>Theme</span><div class="theme-pick" style="margin:0"><div class="seg" id="qTheme" style="display:flex;gap:4px"><button data-t="dark" title="Dark Theme">Dark</button><button data-t="light" title="Light Theme">Light</button></div></div></div>
+  <button class="nb" id="bAbout" title="F1"><span class="ic">ⓘ</span>About</button>
+  <div class="side-foot" id="fileChip"><span class="dot"></span><span id="fileName">No File Loaded</span></div>
+</aside>
+<div class="main">
 
 <div class="filterbar">
-  <div class="f"><input type="text" id="qSearch" placeholder="🔎  Search players…  (Ctrl+F)"></div>
+  <div class="f"><input type="text" id="qSearch" placeholder="🔎  Search Players…"></div>
   <div class="f"><label>Year</label><select id="qYear"><option value="">All</option></select></div>
   <div class="f"><label>Nation</label><select id="qNation"><option value="">All</option></select></div>
-  <div class="f"><label>Position</label><select id="qPos" title="Players with a natural position (15+) there"><option value="">All</option><option value="0">GK – Goalkeeper</option><option value="1">SW – Sweeper</option><option value="2">D – Defender</option><option value="3">DM – Defensive Midfielder</option><option value="4">M – Midfielder</option><option value="5">AM – Attacking Midfielder</option><option value="6">SC – Striker</option><option value="7">WB – Wing Back</option><option value="err">⚠ With problems</option></select></div>
+  <div class="f"><label>Position</label><select id="qPos" title="Players with a natural position (15+) there"><option value="">All</option><option value="0">GK – Goalkeeper</option><option value="1">SW – Sweeper</option><option value="2">D – Defender</option><option value="3">DM – Defensive Midfielder</option><option value="4">M – Midfielder</option><option value="5">AM – Attacking Midfielder</option><option value="6">SC – Striker</option><option value="7">WB – Wing Back</option><option value="err">⚠ With Problems</option></select></div>
   <div class="f"><label>CA ≥</label><input type="number" id="qCA" min="0" max="200" placeholder="0"></div>
   <div class="f"><label>PA ≥</label><input type="number" id="qPA" min="0" max="200" placeholder="0"></div>
-  <button class="ghost sm" id="bReset">Reset filters</button>
+  <button class="ghost sm" id="bReset">Reset Filters</button>
   <div class="counts"><span>Total <b id="cTotal">0</b></span><span>Showing <b id="cShown">0</b></span><span>Selected <b id="cSel">0</b></span><span class="probs" id="cProbWrap" title="Show only these players" hidden>⚠ Problems <b id="cProb">0</b></span></div>
 </div>
 
@@ -144,28 +150,31 @@
 </div>
 
 <div class="status" id="statusBar"><span class="led"></span><span id="statusText">Ready. Open real_players.tsv (or drag &amp; drop it here) to begin.</span>
-  <span class="hint">Double-click or Enter = edit · Ctrl+N add · Ctrl+S save · Del delete</span></div>
+  <span class="hint">Double-Click Or Enter = Edit · Ctrl+N Add · Ctrl+S Save · Del Delete</span></div>
 
-<div class="drop" id="drop">📂 Drop real_players.tsv here</div>
+</div></div>
+<div class="drop" id="drop">📂 Drop real_players.tsv Here</div>
 <div class="modal-bg" id="modalBg"><div class="modal"><h3 id="mTitle"></h3><p id="mText"></p>
   <div class="row"><button class="ghost" id="mNo" data-cancel>Cancel</button><button class="red" id="mYes">Confirm</button></div></div></div>
 
 <div class="modal-bg" id="aboutBg"><div class="modal about">
   <img src="icon.png" alt="">
-  <h2>CM Real Players Editor (Bosman Edition)</h2><p class="copy" style="margin:-6px 0 12px">Version 1.2.0</p>
-  <p>Edit, add, and remove future players and stats in <code>real_players.tsv</code> for <b>Championship Manager 01/02 Bosman Edition 0.8.0+</b>.</p>
+  <h2>CM Real Players Editor</h2><p class="copy" style="margin:-6px 0 12px">Version 1.3</p>
+  <p>Edit, add and remove future players and stats in <code>real_players.tsv</code> for <b>Championship Manager 01/02 Bosman Edition 0.8.0+</b>.</p>
+  <p>Free and open source software (MIT license): everyone can take the code.<br><a href="#" id="aboutRepo">github.com/Executor21/CM-Real-Players-Editor</a></p>
   <p class="copy">© 2026 Executor21</p>
   <div class="row"><button class="primary" id="aboutOk" data-cancel>OK</button></div>
 </div></div>
 
 <div class="modal-bg" id="reviewBg"><div class="modal review">
-  <header><h3>Review changes before saving</h3><p id="rvSub"></p><div class="chips" id="rvChips"></div></header>
+  <header><h3>Review Changes Before Saving</h3><p id="rvSub"></p><div class="chips" id="rvChips"></div></header>
   <div class="rv-body" id="rvBody"></div>
-  <div class="rv-foot"><span class="target" id="rvTarget"></span><button class="ghost" id="rvNo" data-cancel>Cancel</button><button class="primary" id="rvYes">💾 Save changes</button></div>
+  <div class="rv-foot"><span class="target" id="rvTarget"></span><button class="ghost" id="rvNo" data-cancel>Cancel</button><button class="primary" id="rvYes">💾 Save Changes</button></div>
 </div></div>
 
 <script src="model.js"></script>
 <script src="common.js"></script>
+<script src="titlecase.js"></script>
 <script>
 const { esc } = CM;
 const $ = id => document.getElementById(id);
@@ -188,8 +197,8 @@ function setStatus(t, err) { $('statusText').textContent = t; $('statusBar').cla
 function updateChip() {
   const c = $('fileChip');
   c.classList.toggle('dirty', dirty && !!fileName); c.classList.toggle('loaded', !dirty && !!fileName);
-  $('fileName').textContent = fileName ? fileName + (dirty ? '  •  unsaved changes' : '') : 'No file loaded';
-  document.title = `${dirty ? '● ' : ''}${fileName || 'Untitled'} – CM Real Players Editor (Bosman Edition)`;
+  $('fileName').textContent = fileName ? fileName + (dirty ? '  •  Unsaved Changes' : '') : 'No File Loaded';
+  document.title = `${dirty ? '● ' : ''}${fileName || 'Untitled'} – CM Real Players Editor`;
   c.title = filePath || '';
 }
 function setDirty(v) { dirty = v; updateChip(); if (window.api) api.setDirty(v); }
@@ -339,8 +348,8 @@ function pushMenuState() {
 
 
 /* ---------- change tracking (baseline = what is currently on disk) ---------- */
-const FIELD_LABELS = { id: 'ID', entry: 'Entry year', first: 'First name', second: 'Second name', common: 'Common name', born: 'Date of birth',
-  nation: 'Nation', nation2: 'Second nation', club: 'Club', club_nation: 'Club nation', entry_ca: 'Entry CA', pa: 'PA', attr_ca: 'Attr CA', max_ca: 'Max CA' };
+const FIELD_LABELS = { id: 'ID', entry: 'Entry Year', first: 'First Name', second: 'Second Name', common: 'Common Name', born: 'Date of Birth',
+  nation: 'Nation', nation2: 'Second Nation', club: 'Club', club_nation: 'Club Nation', entry_ca: 'Entry CA', pa: 'PA', attr_ca: 'Attr CA', max_ca: 'Max CA' };
 let baseline = new Map();
 function snapshot() { baseline = new Map(list.map(p => [p._uid, JSON.stringify(cleanPlayer(p))])); }
 function computeChanges() {
@@ -400,13 +409,13 @@ function loadBytes(u8, name, path) {
   const warn = [];
   if (skipped) warn.push(`${skipped} malformed line${skipped > 1 ? 's' : ''} skipped`);
   const nBad = list.filter(p => p._err.length).length;
-  if (nBad) warn.push(`${nBad} player${nBad > 1 ? 's have' : ' has'} problems the game would reject (Type → ⚠ With problems)`);
+  if (nBad) warn.push(`${nBad} player${nBad > 1 ? 's have' : ' has'} problems the game would reject (Type → ⚠ With Problems)`);
   if (version !== null && version !== CM.FILE_VERSION) warn.push(`file format version ${version}, this editor expects ${CM.FILE_VERSION}`);
   if (version === null && list.length) warn.push('no #bosman-real-players header');
   setStatus(`Loaded ${list.length} players from ${name}` + (warn.length ? ` – ⚠ ${warn.join(' · ')}` : '.'), warn.length > 0);
 }
 async function openFile() {
-  if (dirty && !await confirmBox('Discard unsaved changes?', 'Opening another file will discard your unsaved changes.', 'Discard & open')) return;
+  if (dirty && !await confirmBox('Discard Unsaved Changes?', 'Opening another file will discard your unsaved changes.', 'Discard & Open')) return;
   const r = await api.openFile(); if (!r) return;
   if (r.error) return setStatus('Could not open file: ' + r.error, true);
   loadBytes(r.data, r.name, r.path);
@@ -429,15 +438,15 @@ async function checkCompanions(path, afterSave) {
     `Missing in ${c.dir}:\n\n• ${miss.join('\n• ')}\n\nWithout ${miss.length > 1 ? 'them' : 'it'} NO real player joins the game. ` +
     `Copy ${miss.length > 1 ? 'them' : 'it'} from the Seasons folder of Bosman Edition (0.8.7 or newer) into this folder.`;
   setStatus(`${afterSave ? 'Saved' : 'Loaded'} – ⚠ ${miss.map(m => m.split(' ')[0]).join(' and ')} missing next to this file: the game would add no real players.`, true);
-  if (missingWarned !== c.dir) { missingWarned = c.dir; await confirmBox('Files missing next to real_players.tsv', msg, 'OK', true); }
+  if (missingWarned !== c.dir) { missingWarned = c.dir; await confirmBox('Files Missing Next To real_players.tsv', msg, 'OK', true); }
 }
 async function saveFile(asNew) {
   if (!list.length) return setStatus('Nothing to save – the list is empty.', true);
   const bad = list.filter(p => p._err.length);
   if (bad.length) {
     const ex = bad.slice(0, 3).map(p => `• ${p._name}: ${p._err[0][1]}`).join('\n');
-    const show = await confirmBox(`Cannot save – ${bad.length} player${bad.length > 1 ? 's' : ''} with problems`,
-      `The game rejects the WHOLE file if a single row breaks its rules, so nothing was saved.\n\n${ex}${bad.length > 3 ? `\n…and ${bad.length - 3} more` : ''}`, 'Show them');
+    const show = await confirmBox(`Cannot Save – ${bad.length} Player${bad.length > 1 ? 's' : ''} With Problems`,
+      `The game rejects the WHOLE file if a single row breaks its rules, so nothing was saved.\n\n${ex}${bad.length > 3 ? `\n…and ${bad.length - 3} more` : ''}`, 'Show Them');
     if (show) showProblems();
     return setStatus(`Not saved: fix ${bad.length} player${bad.length > 1 ? 's' : ''} marked ⚠ first.`, true);
   }
@@ -493,7 +502,7 @@ function duplicateSelected() {
 async function deleteSelected() {
   const ps = selectedPlayers(); if (!ps.length) return;
   const what = ps.length === 1 ? `"${ps[0]._name}"` : `${ps.length} selected players`;
-  if (!await confirmBox('Delete player' + (ps.length > 1 ? 's' : '') + '?', `${what} will be removed from the list. This cannot be undone.`, 'Delete')) return;
+  if (!await confirmBox('Delete Player' + (ps.length > 1 ? 's' : '') + '?', `${what} will be removed from the list. This cannot be undone.`, 'Delete')) return;
   const del = new Set(ps.map(p => p._uid));
   list = list.filter(p => !del.has(p._uid)); sel.clear(); anchor = cursor = -1;
   fillFilters(); setDirty(true); refresh();
@@ -516,6 +525,7 @@ buildHeader(); paintHeader(); refresh(); updateChip();
 $('bOpen').onclick = openFile; $('bSave').onclick = () => saveFile(false); $('bSaveAs').onclick = () => saveFile(true);
 $('bAdd').onclick = addPlayer; $('bEdit').onclick = editSelected; $('bDup').onclick = duplicateSelected;
 $('bAbout').onclick = () => { $('aboutBg').classList.add('show'); $('aboutOk').focus(); };
+$('aboutRepo').onclick = e => { e.preventDefault(); api.openLink('https://github.com/Executor21/CM-Real-Players-Editor'); };
 $('aboutOk').addEventListener('click', () => $('aboutBg').classList.remove('show'));
 $('aboutBg').addEventListener('mousedown', e => { if (e.target.id === 'aboutBg') $('aboutBg').classList.remove('show'); });
 $('bDel').onclick = deleteSelected; $('bSort').onclick = () => sortList(false);
@@ -536,7 +546,7 @@ api.onConfirmClose(async ({ mainDirty, editors }) => {
   const parts = [];
   if (mainDirty) parts.push('• changes that have not been saved to ' + (fileName || 'real_players.tsv'));
   if (editors) parts.push(`• ${editors} player window${editors > 1 ? 's' : ''} with edits that were not saved to the list`);
-  const ok = await confirmBox('You have unsaved work', parts.join('\n') + '\n\nExit anyway and lose them?', 'Exit without saving');
+  const ok = await confirmBox('You Have Unsaved Work', parts.join('\n') + '\n\nExit anyway and lose them?', 'Exit Without Saving');
   closeAsked = false;
   if (ok) api.closeConfirmed();
 });
@@ -597,7 +607,7 @@ window.addEventListener('dragover', e => e.preventDefault());
 window.addEventListener('drop', async e => {
   e.preventDefault(); depth = 0; $('drop').classList.remove('show');
   const f = e.dataTransfer.files[0]; if (!f) return;
-  if (dirty && !await confirmBox('Discard unsaved changes?', 'Opening another file will discard your unsaved changes.', 'Discard & open')) return;
+  if (dirty && !await confirmBox('Discard Unsaved Changes?', 'Opening another file will discard your unsaved changes.', 'Discard & Open')) return;
   const buf = new Uint8Array(await f.arrayBuffer());
   const path = window.api ? api.getPathForFile(f) : null;
   loadBytes(buf, f.name, path);

@@ -16,5 +16,6 @@ contextBridge.exposeInMainWorld('api', {
   closeConfirmed: () => ipcRenderer.send('close-confirmed'),
   setTheme: (t) => ipcRenderer.send('set-theme', String(t)),
   onMenu: (cb) => ipcRenderer.on('menu', (_e, a) => cb(String(a))),
+  openLink: (u) => ipcRenderer.send('open-link', String(u)),
   setMenuState: (st) => ipcRenderer.send('menu-state', st)
 });
