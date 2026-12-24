@@ -1,5 +1,9 @@
 # Changelog — CM Real Players Editor
 
+## 1.4
+- **Fix:** a player window left open while you opened another file could overwrite a different player. The player windows now close with their file, after a question when they hold unsaved edits.
+- Drag and drop also works in the Windows 7 build. About shows the version of the program.
+
 ## 1.3
 - **Windows 7 / 8 / 8.1 builds** (Electron 22, the last version that runs there): `... Win7 x64.exe` and `... Win7 x32.exe` next to the normal ones. Same program and version; build them with `npm run dist:win7` and `npm run dist32:win7`.
 - **The buttons moved to a side panel** (File, Players, Options), grouped like the sidebar of CM Database Tool 3.1; the filters stay at the top.

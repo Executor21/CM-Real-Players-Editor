@@ -159,7 +159,7 @@
 
 <div class="modal-bg" id="aboutBg"><div class="modal about">
   <img src="icon.png" alt="">
-  <h2>CM Real Players Editor</h2><p class="copy" style="margin:-6px 0 12px">Version 1.3</p>
+  <h2>CM Real Players Editor</h2><p class="copy" style="margin:-6px 0 12px" id="aboutVersion"></p>
   <p>Edit, add and remove future players and stats in <code>real_players.tsv</code> for <b>Championship Manager 01/02 Bosman Edition 0.8.0+</b>.</p>
   <p>Free and open source software (MIT license): everyone can take the code.<br><a href="#" id="aboutRepo">github.com/Executor21/CM-Real-Players-Editor</a></p>
   <p class="copy">© 2026 Executor21</p>
@@ -403,7 +403,8 @@ function reviewChanges(ch, target) {
 /* ---------- file I/O ---------- */
 function loadBytes(u8, name, path) {
   const { players, skipped, badDates, version } = CM.parseTsv(u8);
-  uidN = 0; list = players.map(decorate); sel.clear(); anchor = cursor = -1;
+  api.closeEditors();   // the open player windows belong to the file that was open before
+  list = players.map(decorate); sel.clear(); anchor = cursor = -1;
   filePath = path || null; fileName = name; sortKey = null; paintHeader();
   snapshot(); fillFilters(); setDirty(false); refresh(); $('grid').scrollTop = 0; renderRows();
   const warn = [];
@@ -414,8 +415,12 @@ function loadBytes(u8, name, path) {
   if (version === null && list.length) warn.push('no #bosman-real-players header');
   setStatus(`Loaded ${list.length} players from ${name}` + (warn.length ? ` – ⚠ ${warn.join(' · ')}` : '.'), warn.length > 0);
 }
+async function mayDiscard() {
+  if (!dirty && !await api.dirtyEditors()) return true;
+  return confirmBox('Discard Unsaved Changes?', 'Opening another file will discard your unsaved changes, also those in the open player windows.', 'Discard & Open');
+}
 async function openFile() {
-  if (dirty && !await confirmBox('Discard Unsaved Changes?', 'Opening another file will discard your unsaved changes.', 'Discard & Open')) return;
+  if (!await mayDiscard()) return;
   const r = await api.openFile(); if (!r) return;
   if (r.error) return setStatus('Could not open file: ' + r.error, true);
   loadBytes(r.data, r.name, r.path);
@@ -524,6 +529,7 @@ if (window.api) api.onPlayerSaved(({ uid, player }) => {
 buildHeader(); paintHeader(); refresh(); updateChip();
 $('bOpen').onclick = openFile; $('bSave').onclick = () => saveFile(false); $('bSaveAs').onclick = () => saveFile(true);
 $('bAdd').onclick = addPlayer; $('bEdit').onclick = editSelected; $('bDup').onclick = duplicateSelected;
+api.version().then(v => { $('aboutVersion').textContent = 'Version ' + v; });
 $('bAbout').onclick = () => { $('aboutBg').classList.add('show'); $('aboutOk').focus(); };
 $('aboutRepo').onclick = e => { e.preventDefault(); api.openLink('https://github.com/Executor21/CM-Real-Players-Editor'); };
 $('aboutOk').addEventListener('click', () => $('aboutBg').classList.remove('show'));
@@ -607,7 +613,7 @@ window.addEventListener('dragover', e => e.preventDefault());
 window.addEventListener('drop', async e => {
   e.preventDefault(); depth = 0; $('drop').classList.remove('show');
   const f = e.dataTransfer.files[0]; if (!f) return;
-  if (dirty && !await confirmBox('Discard Unsaved Changes?', 'Opening another file will discard your unsaved changes.', 'Discard & Open')) return;
+  if (!await mayDiscard()) return;
   const buf = new Uint8Array(await f.arrayBuffer());
   const path = window.api ? api.getPathForFile(f) : null;
   loadBytes(buf, f.name, path);

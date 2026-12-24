@@ -1,4 +1,4 @@
-CM Real Players Editor - Version 1.3
+CM Real Players Editor - Version 1.4
 for Championship Manager 01/02 Bosman Edition 0.8.0+
 (c) 2026 Executor21
 

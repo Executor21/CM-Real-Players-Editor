@@ -109,6 +109,10 @@ ipcMain.handle('open-editor', (e, init) => {
   w.loadFile(path.join(__dirname, 'player.html'));
   return true;
 });
+ipcMain.handle('app-version', () => app.getVersion().replace(/\.0$/, ''));
+ipcMain.handle('dirty-editors', () => dirtyEditorCount());
+// another file was opened: the player windows of the old one close (the window asked first when they had edits)
+ipcMain.on('close-editors', () => { for (const w of [...editorByUid.values()]) if (!w.isDestroyed()) w.destroy(); });
 ipcMain.handle('editor-init', (e) => (editors.get(e.sender.id) || {}).init || null);
 ipcMain.on('editor-dirty', (e, v) => { const info = editors.get(e.sender.id); if (info) info.dirty = !!v; });
 ipcMain.handle('editor-save', (e, data) => {
