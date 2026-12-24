@@ -175,6 +175,7 @@
 <script src="model.js"></script>
 <script src="common.js"></script>
 <script src="titlecase.js"></script>
+<script src="longlist.js"></script>
 <script>
 const { esc } = CM;
 const $ = id => document.getElementById(id);
@@ -370,23 +371,25 @@ function computeChanges() {
   const removed = [...baseline].filter(([u]) => !seen.has(u)).map(([, j]) => JSON.parse(j));
   return { added, modified, removed, renumbered, total: added.length + modified.length + removed.length + renumbered };
 }
-const CAP = 150;
 function reviewChanges(ch, target) {
   return new Promise(res => {
     const v = x => (x === '' || x == null) ? '<i>(empty)</i>' : esc(x);
     const line = o => `<span class="nm">${esc(CM.dispName(o))}</span><span class="sub">#${o.id} · ${o.entry} · ${esc(o.nation)}${o.club ? ' · ' + esc(o.club) : ''} · CA ${o.entry_ca} / PA ${o.pa}</span>`;
-    const more = n => n > CAP ? `<div class="rv-more">…and ${n - CAP} more</div>` : '';
-    let body = '';
-    if (ch.added.length) body += `<div class="rv-sec add"><h4>＋ Added (${ch.added.length})</h4>` +
-      ch.added.slice(0, CAP).map(o => `<div class="rv-item"><div class="sum">${line(o)}</div></div>`).join('') + more(ch.added.length) + '</div>';
-    if (ch.modified.length) body += `<div class="rv-sec mod"><h4>✎ Modified (${ch.modified.length})</h4>` +
-      ch.modified.slice(0, CAP).map(m => `<details class="rv-item"${ch.modified.length <= 4 ? ' open' : ''}><summary>${line(m.cur)}<span class="cnt">${m.diffs.length} change${m.diffs.length > 1 ? 's' : ''}</span></summary>` +
-        `<div class="rv-diffs">${m.diffs.map(([k, o, n]) => `<span class="k">${esc(k)}</span><span><span class="o">${v(o)}</span><span class="arrow">→</span><span class="n">${v(n)}</span></span>`).join('')}</div></details>`).join('') +
-      more(ch.modified.length) + '</div>';
-    if (ch.removed.length) body += `<div class="rv-sec rem"><h4>− Removed (${ch.removed.length})</h4>` +
-      ch.removed.slice(0, CAP).map(o => `<div class="rv-item"><div class="sum">${line(o)}</div></div>`).join('') + more(ch.removed.length) + '</div>';
-    if (!body) body = '<div class="rv-more">Only ID renumbering will be applied.</div>';
-    $('rvBody').innerHTML = body; $('rvBody').scrollTop = 0;
+    const box = $('rvBody'); box.replaceChildren();
+    const node = h => { const t = document.createElement('template'); t.innerHTML = h; return t.content.firstElementChild; };
+    const section = (cls, title, rows, html) => {
+      if (!rows.length) return;
+      const sec = node(`<div class="rv-sec ${cls}"><h4>${title} (${rows.length})</h4><div></div></div>`);
+      box.append(sec);
+      longList(sec.lastElementChild, { total: rows.length, scroller: box, row: i => node(html(rows[i], i)) });
+    };
+    const opened = new Set(ch.modified.length <= 4 ? ch.modified.keys() : []);   // the open ones stay open while scrolling
+    section('add', '＋ Added', ch.added, o => `<div class="rv-item"><div class="sum">${line(o)}</div></div>`);
+    section('mod', '✎ Modified', ch.modified, (m, i) => `<details class="rv-item" data-i="${i}"${opened.has(i) ? ' open' : ''}><summary>${line(m.cur)}<span class="cnt">${m.diffs.length} change${m.diffs.length > 1 ? 's' : ''}</span></summary>` +
+      `<div class="rv-diffs">${m.diffs.map(([k, o, n]) => `<span class="k">${esc(k)}</span><span><span class="o">${v(o)}</span><span class="arrow">→</span><span class="n">${v(n)}</span></span>`).join('')}</div></details>`);
+    section('rem', '− Removed', ch.removed, o => `<div class="rv-item"><div class="sum">${line(o)}</div></div>`);
+    if (!box.children.length) box.innerHTML = '<div class="rv-more">Only ID renumbering will be applied.</div>';
+    box.onclick = e => { const d = e.target.closest('summary')?.parentElement; if (d) { const i = Number(d.dataset.i); if (d.open) opened.delete(i); else opened.add(i); } };
     $('rvSub').textContent = `The following changes will be written to ${target}.`;
     $('rvTarget').textContent = ch.renumbered ? `ℹ ${ch.renumbered} player${ch.renumbered > 1 ? 's' : ''} will get a new ID (file is re-sorted by Entry → Born → ID)` : '';
     $('rvChips').innerHTML =
@@ -394,7 +397,7 @@ function reviewChanges(ch, target) {
       (ch.modified.length ? `<span class="chip mod">✎ ${ch.modified.length} modified</span>` : '') +
       (ch.removed.length ? `<span class="chip rem">− ${ch.removed.length} removed</span>` : '') +
       (ch.renumbered ? `<span class="chip info"># ${ch.renumbered} renumbered</span>` : '');
-    $('reviewBg').classList.add('show'); $('rvYes').focus();
+    $('reviewBg').classList.add('show'); longListDraw(); box.scrollTop = 0; $('rvYes').focus();
     const done = r => { $('reviewBg').classList.remove('show'); $('rvYes').onclick = $('rvNo').onclick = null; res(r); };
     $('rvYes').onclick = () => done(true); $('rvNo').onclick = () => done(false);
   });

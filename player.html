@@ -101,6 +101,12 @@
   .dlg .df { display:flex; justify-content:flex-end; gap:6px; padding:10px 14px 14px; }
 
   #tip { position:fixed; z-index:9; max-width:340px; padding:7px 10px; background:var(--panel-2); border:1px solid var(--line); border-radius:8px; box-shadow:var(--shadow); font:11.5px/1.45 var(--font); color:var(--text); pointer-events:none; display:none; white-space:pre-line; }
+  #pickMenu { position:fixed; z-index:8; overflow-y:scroll; background:var(--field); border:1px solid var(--accent); border-radius:8px; box-shadow:var(--shadow); padding:3px; }
+  #pickMenu.hidden { display:none; }
+  .pickItem { padding:3px 8px; font-size:13px; line-height:18px; min-height:24px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-radius:5px; cursor:default; }
+  .pickItem:hover, .pickItem.act { background:var(--sel-focus); }
+  .pickItem.now { font-weight:700; }
+  .pickNone { padding:4px 8px; font-size:13px; color:var(--muted); }
 </style>
 </head>
 <body>
@@ -139,12 +145,12 @@
           <div class="frow"><label for="f_id">ID:<span class="help" data-tip="Row number in the file. The game requires IDs 0, 1, 2… in order, so the editor renumbers all IDs when it saves.">?</span></label><input type="number" id="f_id" min="0"></div>
         </fieldset>
         <fieldset><legend>Nationality</legend>
-          <div class="frow"><label for="f_nation">Nation:<span class="help" data-tip="Must match a nation name of the game (or of real_player_nations.tsv).\nIf the game cannot find his nation, it skips him – he never joins.">?</span></label><input type="text" id="f_nation" list="dlNations" maxlength="50"></div>
-          <div class="frow"><label for="f_nation2">Second Nation:<span class="help" data-tip="Optional. Leave empty for none.">?</span></label><input type="text" id="f_nation2" list="dlNations" maxlength="50"></div>
+          <div class="frow"><label for="f_nation">Nation:<span class="help" data-tip="Must match a nation name of the game (or of real_player_nations.tsv).\nIf the game cannot find his nation, it skips him – he never joins.">?</span></label><input type="text" id="f_nation" data-pick="nations" autocomplete="off" maxlength="50"></div>
+          <div class="frow"><label for="f_nation2">Second Nation:<span class="help" data-tip="Optional. Leave empty for none.">?</span></label><input type="text" id="f_nation2" data-pick="nations" autocomplete="off" maxlength="50"></div>
         </fieldset>
         <fieldset><legend>First Club</legend>
-          <div class="frow"><label for="f_club">Club:<span class="help" data-tip="Long name of his first club, matched together with the Club Nation (also against the other names in real_player_clubs.tsv).\nIf the club is missing or its squad is full, he goes to a club of his own nation whose reputation is nearest to Entry CA × 50.">?</span></label><input type="text" id="f_club" list="dlClubs" maxlength="50"></div>
-          <div class="frow"><label for="f_club_nation">Club Nation:<span class="help" data-tip="The nation of his first club.">?</span></label><input type="text" id="f_club_nation" list="dlNations" maxlength="50"></div>
+          <div class="frow"><label for="f_club">Club:<span class="help" data-tip="Long name of his first club, matched together with the Club Nation (also against the other names in real_player_clubs.tsv).\nIf the club is missing or its squad is full, he goes to a club of his own nation whose reputation is nearest to Entry CA × 50.">?</span></label><input type="text" id="f_club" data-pick="clubs" autocomplete="off" maxlength="50"></div>
+          <div class="frow"><label for="f_club_nation">Club Nation:<span class="help" data-tip="The nation of his first club.">?</span></label><input type="text" id="f_club_nation" data-pick="nations" autocomplete="off" maxlength="50"></div>
         </fieldset>
       </div>
       <fieldset><legend>Ability (1–200)</legend>
@@ -184,7 +190,7 @@
   <button class="btn" id="bSave">Save</button>
   <button class="btn def" id="bSaveClose">Save &amp; Close</button>
 </div>
-<datalist id="dlNations"></datalist><datalist id="dlClubs"></datalist>
+<div id="pickMenu" class="hidden"></div>
 <div id="tip"></div>
 <div class="dlg-bg" id="dlgBg"><div class="dlg"><div class="dt">Unsaved changes</div>
   <div class="db"><span class="ico">!</span><span>This player has changes that were not saved.
@@ -194,6 +200,7 @@ Save them before closing?</span></div>
 <script src="model.js"></script>
 <script src="common.js"></script>
 <script src="titlecase.js"></script>
+<script src="longlist.js"></script>
 <script>
 const { POS_L, MEN_L, ATT_IDX, FIELDS } = CM;
 const $ = id => document.getElementById(id);
@@ -443,6 +450,52 @@ function markClean() { cleanState = JSON.stringify(collect()); setEdDirty(false)
 function checkDirty() { setEdDirty(JSON.stringify(collect()) !== cleanState); }
 function setEdDirty(v) { if (v === edDirty) return; edDirty = v; if (window.api) api.setEditorDirty(v); const t = document.title.replace(/^● /, ''); document.title = (v ? '● ' : '') + t; }
 
+/* ---- nation and club lists: open whole, with a scroll bar; typing narrows them, any other name can be typed too ---- */
+const LISTS = { nations: [], clubs: [] };
+let PICK = null;   // { input, shown, list, act, at }
+const lower = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function closePick() { PICK = null; $('pickMenu').classList.add('hidden'); $('pickMenu').replaceChildren(); }
+function openPick(input, typed) {
+  const menu = $('pickMenu'), rows = LISTS[input.dataset.pick], now = lower(input.value.trim()), q = typed ? now : '';
+  if (!rows.length) { closePick(); return; }
+  const shown = q ? [...rows.filter(n => lower(n).startsWith(q)), ...rows.filter(n => !lower(n).startsWith(q) && lower(n).includes(q))] : rows;
+  const at = typed || !now ? -1 : shown.findIndex(n => lower(n) === now);
+  const p = PICK = { input, shown, list: null, act: -1, at };
+  menu.classList.remove('hidden'); menu.scrollTop = 0;
+  const r = input.getBoundingClientRect(), below = window.innerHeight - r.bottom - 10, above = r.top - 10, up = below < 200 && above > below;
+  menu.style.left = r.left + 'px'; menu.style.width = r.width + 'px'; menu.style.maxHeight = Math.max(100, Math.min(300, up ? above : below)) + 'px';
+  menu.style.top = up ? 'auto' : (r.bottom + 2) + 'px'; menu.style.bottom = up ? (window.innerHeight - r.top + 2) + 'px' : 'auto';
+  if (!shown.length) { menu.innerHTML = '<div class="pickNone">Not in the list</div>'; return; }
+  const body = document.createElement('div'); menu.replaceChildren(body);
+  p.list = longList(body, { total: shown.length, scroller: menu, current: at, row: i => {
+    const d = document.createElement('div'); d.className = 'pickItem' + (i === p.act ? ' act' : '') + (i === at ? ' now' : ''); d.textContent = shown[i]; d.dataset.i = i; return d;
+  } });
+  p.list.refresh();
+}
+function takePick(name) { const input = PICK.input; closePick(); input.value = name; input.dispatchEvent(new Event('input', { bubbles: true })); }
+function movePick(step) {
+  const p = PICK; if (!p || !p.list) return;
+  const mark = on => { const e = p.list.element(p.act); if (e) e.classList.toggle('act', on); };
+  mark(false);
+  p.act = Math.max(0, Math.min(p.shown.length - 1, (p.act < 0 ? p.at : p.act) + step)); p.list.show(p.act);
+  mark(true);
+}
+$('pickMenu').addEventListener('mousedown', e => { e.preventDefault(); const d = e.target.closest('.pickItem'); if (d && PICK) takePick(PICK.shown[Number(d.dataset.i)]); });
+document.addEventListener('scroll', e => { if (PICK && e.target !== $('pickMenu')) closePick(); }, true);
+window.addEventListener('resize', closePick);
+for (const input of document.querySelectorAll('input[data-pick]')) {
+  input.addEventListener('focus', () => openPick(input, false));
+  input.addEventListener('click', () => { if (!PICK) openPick(input, false); });
+  input.addEventListener('blur', closePick);
+  input.addEventListener('input', e => { if (e.isTrusted) openPick(input, true); });
+  input.addEventListener('keydown', e => {
+    const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10 }[e.key];
+    if (step) { e.preventDefault(); if (PICK) movePick(step); else openPick(input, false); }
+    else if (e.key === 'Enter' && PICK && PICK.act >= 0) { e.preventDefault(); e.stopPropagation(); takePick(PICK.shown[PICK.act]); }
+    else if (e.key === 'Escape' && PICK) { e.stopPropagation(); closePick(); }
+  });
+}
+
 /* ---- build + init ---- */
 buildCols($('gProfile'), PROFILE, 'profile');
 buildCols($('gHidden'), HIDDEN, 'hidden');
@@ -453,10 +506,8 @@ if (window.api) api.onConfirmClose(showDlg);
 (async function init() {
   const d = window.api ? await api.getInit() : null; if (!d) return;
   uid = d.uid; isNew = d.isNew;
-  const opt = v => `<option value="${CM.esc(v)}">`;
   CM.setExtraNations(d.lists?.extraNations || []);
-  $('dlNations').innerHTML = (d.lists?.nations || []).map(opt).join('');
-  $('dlClubs').innerHTML = (d.lists?.clubs || []).map(opt).join('');
+  LISTS.nations = d.lists?.nations || []; LISTS.clubs = d.lists?.clubs || [];
   if (d.player) load(d.player); else defaults(d.nextId);
   $('bAnother').style.display = isNew ? '' : 'none'; updateHead();
   if (isNew) $('f_first').focus();

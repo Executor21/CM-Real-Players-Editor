@@ -1,4 +1,4 @@
-CM Real Players Editor - Version 1.4
+CM Real Players Editor - Version 1.5
 for Championship Manager 01/02 Bosman Edition 0.8.0+
 (c) 2026 Executor21
 
@@ -47,6 +47,7 @@ SOURCE FILES
   index.html    Main window: player list, filters, save with review
   player.html   Player window: details, attributes, positions, profiles
   common.js     real_players.tsv read/write (ANSI, LF), the game's rules, themes
+  longlist.js   Long lists that open whole, with a scroll bar
   model.js      Attribute model fitted on the 3734 players of the 0.8.0 list
   common.css    Dark and Light colours
   afterPack.js  Puts the icon and version info into the exe

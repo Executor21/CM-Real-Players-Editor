@@ -1,7 +1,7 @@
 {
   "name": "cm-real-players-editor",
   "productName": "CM Real Players Editor",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "CM Real Players Editor for Championship Manager 01/02 Bosman Edition 0.8.0+",
   "main": "main.js",
   "author": "Executor21",
@@ -31,6 +31,7 @@
       "player.html",
       "common.js",
       "titlecase.js",
+      "longlist.js",
       "model.js",
       "common.css",
       "icon.png",

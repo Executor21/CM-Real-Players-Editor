@@ -1,5 +1,9 @@
 # Changelog — CM Real Players Editor
 
+## 1.5
+- **Every list opens whole, with a scroll bar.** The review before saving shows all the added, modified and removed players (it stopped at 150 of each).
+- Player window: Nation, Second Nation, Club and Club Nation open the whole list when you click in the box, also when a name is already written there. Typing narrows the list; a name that is not in it can still be typed.
+
 ## 1.4
 - **Fix:** a player window left open while you opened another file could overwrite a different player. The player windows now close with their file, after a question when they hold unsaved edits.
 - Drag and drop also works in the Windows 7 build. About shows the version of the program.
