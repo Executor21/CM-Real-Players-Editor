@@ -1,5 +1,18 @@
 # Changelog — CM Real Players Editor
 
+## 1.6
+- **Import Players (XLSX, CSV, TSV)** with a preview: new players, updated players with every change, players that are possibly in the list already, and lines with problems, each with its line number and the reason. You choose what comes in. Drag and drop works too.
+  - A player is found again by the rule of the game (names and birth date), then by his ID with the same name or birth date, then by a name that only one player has.
+  - Only names, birth date, nation, Entry Year, position, CA and PA are needed. Missing attributes are made like Auto Attributes, or stay unknown. Names of nations and clubs take the spelling of the list and of `real_player_clubs.tsv`. Letters the game does not have (Ł, ć) are written plain, and the preview says so.
+  - Another `real_players.tsv` can be imported in the same way. The column names of CM Database Tool are understood.
+- **Export Players** (all, shown or selected) to Excel or CSV, and **Save Import Template**. The second sheet says what goes in each column.
+- **Find Duplicates** in three grades: Certain (the game itself takes the two rows for one person), Likely and Possible. The rows stand next to each other with their differences marked; choose the one that stays, or answer Not The Same, which is remembered.
+- **Undo / Redo** (Ctrl+Z, Ctrl+Y) for every change of the list.
+- **Greek**, next to English (Options, or the View menu).
+- Automatic tests (`npm test`, `npm run test:ui`).
+- **Fix:** saving a player of a club whose name ends in a space in the game ("CSDC Deportivo Pereira ") lost that space, and the game could no longer find his club by that name.
+- Opening a file says when values outside 0-20 had to be corrected, and the review before saving says when lines could not be read.
+
 ## 1.5
 - **Every list opens whole, with a scroll bar.** The review before saving shows all the added, modified and removed players (it stopped at 150 of each).
 - Player window: Nation, Second Nation, Club and Club Nation open the whole list when you click in the box, also when a name is already written there. Typing narrows the list; a name that is not in it can still be typed.

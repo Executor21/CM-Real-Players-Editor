@@ -199,6 +199,8 @@ Save them before closing?</span></div>
 
 <script src="model.js"></script>
 <script src="common.js"></script>
+<script src="lang_el.js"></script>
+<script src="i18n.js"></script>
 <script src="titlecase.js"></script>
 <script src="longlist.js"></script>
 <script>
@@ -310,7 +312,7 @@ function updateHead() {
   $('h_entry').textContent = season !== '?' ? `season ${season}` : '';
   $('h_age').textContent = iso && Number.isInteger(p.entry) ? `age ${ageAt(iso, p.entry)} at entry` : '';
   $('posLine').textContent = longPos(p);
-  document.title = `${edDirty ? '● ' : ''}${isNew ? 'Add Player' : 'Edit Player'}${hasName ? ' – ' + CM.dispName(p) : ''}`;
+  document.title = `${edDirty ? '● ' : ''}${I18N.t(isNew ? 'Add Player' : 'Edit Player')}${hasName ? ' – ' + CM.dispName(p) : ''}`;
 }
 
 /* ---- validation (the game's loader rules, see CM.playerProblems) ---- */
@@ -351,6 +353,8 @@ function defaults(id, keep) {
   auto = true; seed = newSeed(); regen(); paintProfile();
   markClean(); updateHead(); validate();
 }
+/* some clubs of the game end in a space ('CSDC Deportivo Pereira '), and it counts when the game looks for the name */
+const clubName = s => { const t = clean(s); return LISTS.clubs.includes(t) ? t : LISTS.clubs.find(c => c.trim() === t) ?? t; };
 const clean = s => String(s).replace(/[\t\r\n]+/g, ' ').trim();
 function collect() {
   const num = k => CM.intOr($('f_' + k).value, 0);
@@ -358,7 +362,7 @@ function collect() {
   return {
     id: num('id'), entry: num('entry'), first: clean($('f_first').value), second: clean($('f_second').value), common: clean($('f_common').value),
     born: CM.toIsoDate($('f_born').value) || clean($('f_born').value), nation: clean($('f_nation').value), nation2: clean($('f_nation2').value),
-    club: clean($('f_club').value), club_nation: clean($('f_club_nation').value),
+    club: clubName($('f_club').value), club_nation: clean($('f_club_nation').value),
     entry_ca: num('entry_ca'), pa: num('pa'), attr_ca: num('attr_ca'), max_ca: num('max_ca'),
     pos: arr('pos', 12), attr: arr('att', 42), men: arr('men', 8)
   };
@@ -468,7 +472,7 @@ function openPick(input, typed) {
   if (!shown.length) { menu.innerHTML = '<div class="pickNone">Not in the list</div>'; return; }
   const body = document.createElement('div'); menu.replaceChildren(body);
   p.list = longList(body, { total: shown.length, scroller: menu, current: at, row: i => {
-    const d = document.createElement('div'); d.className = 'pickItem' + (i === p.act ? ' act' : '') + (i === at ? ' now' : ''); d.textContent = shown[i]; d.dataset.i = i; return d;
+    const d = document.createElement('div'); d.className = 'notr pickItem' + (i === p.act ? ' act' : '') + (i === at ? ' now' : ''); d.textContent = shown[i]; d.dataset.i = i; return d;
   } });
   p.list.refresh();
 }

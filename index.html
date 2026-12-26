@@ -72,6 +72,7 @@
   .drop { position: fixed; inset: 0; display: none; place-items: center; z-index: 50; background: var(--overlay); font-size: 24px; font-weight: 700; color: var(--accent); border: 3px dashed var(--accent); margin: 14px; border-radius: 20px; }
   .drop.show { display: grid; }
 
+  #modalBg { z-index: 70; }   /* a question can come up over another window */
   #mText { white-space: pre-line; }
   .modal .row { min-width: 0; height: auto; border: 0; background: none !important; box-shadow: none !important; display: flex; }
   .about { text-align: center; padding: 28px 30px 22px; width: min(480px, 92vw); }
@@ -107,6 +108,29 @@
   .rv-diffs .arrow { color: var(--muted); margin: 0 6px; }
   .rv-more { color: var(--muted); font-size: 12.5px; padding: 4px 2px; }
   .rv-foot { padding: 14px 22px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+  /* import preview, export, duplicates */
+  .review.wide { width: min(1080px, 96vw); height: 88vh; }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-top: 12px; font-size: 12.5px; }
+  .opts label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .opts input[type=checkbox], .opts input[type=radio], .rv-item input, .dupgrp input { width: 15px; height: 15px; margin: 0; flex: none; accent-color: var(--accent); }
+  .opts input[type=number] { width: 78px; padding: 3px 8px; }
+  .opts select { width: auto; padding: 4px 8px; }
+  .opts .unused { flex-basis: 100%; color: var(--warn); }
+  .rv-sec h4 .pick { float: right; display: flex; gap: 6px; } .rv-sec h4 .pick button { padding: 2px 9px; font-size: 11.5px; border-radius: 6px; }
+  .rv-sec.err h4 { color: var(--bad); } .rv-sec.like h4 { color: var(--warn); } .rv-sec.mod.imp h4 { color: var(--accent); }
+  .chip.err { background: var(--bad-bg); color: var(--bad); border-color: var(--bad-line); }
+  .rv-item .why { padding: 0 12px 0 38px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .rv-item .why:last-child { padding-bottom: 8px; } .rv-item .why.e { color: var(--bad); } .rv-item .why.w { color: var(--warn); }
+  .rv-item input { align-self: center; }
+  .exp { width: min(520px, 92vw); } .exp fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 12px; padding: 8px 14px 12px; }
+  .exp legend { color: var(--muted); font-size: 11.5px; font-weight: 600; padding: 0 6px; text-transform: uppercase; letter-spacing: .5px; }
+  .exp .opts { margin: 4px 0 0; flex-direction: column; align-items: flex-start; }
+  .dupgrp { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; padding: 10px 12px; }
+  .dupgrp .top { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; } .dupgrp .top .sp { flex: 1; color: var(--muted); font-size: 12.5px; }
+  .dupgrp table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .dupgrp th { text-align: left; color: var(--muted); font-size: 11px; font-weight: 600; padding: 2px 8px; } .dupgrp td:nth-child(6), .dupgrp td:nth-child(10), .dupgrp td:nth-child(13) { white-space: nowrap; } .dupgrp td { padding: 3px 8px; border-top: 1px solid var(--line-soft); }
+  .dupgrp td.df { color: var(--warn); font-weight: 600; } .dupgrp tr.kept td { background: var(--ok-bg); }
+  .dupgrp label { display: contents; cursor: pointer; }
   .rv-foot .target { color: var(--muted); font-size: 12.5px; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
 </head>
@@ -119,16 +143,22 @@
   <button class="nb" id="bOpen" title="Ctrl+O"><span class="ic">📂</span>Open</button>
   <button class="nb hot" id="bSave" title="Ctrl+S"><span class="ic">💾</span>Save</button>
   <button class="nb" id="bSaveAs" title="Ctrl+Shift+S"><span class="ic">📄</span>Save As…</button>
+  <button class="nb" id="bImport" title="Ctrl+I"><span class="ic">📥</span>Import Players…</button>
+  <button class="nb" id="bExport" title="Ctrl+E"><span class="ic">📤</span>Export Players…</button>
   <div class="grp">Players</div>
+  <button class="nb" id="bUndo" title="Ctrl+Z"><span class="ic">↶</span>Undo</button>
+  <button class="nb" id="bRedo" title="Ctrl+Y"><span class="ic">↷</span>Redo</button>
   <button class="nb" id="bAdd" title="Ctrl+N"><span class="ic">＋</span>Add Player</button>
   <button class="nb" id="bEdit" title="Enter / double-click"><span class="ic">✎</span>Edit</button>
   <button class="nb" id="bDup" title="Ctrl+D"><span class="ic">⧉</span>Duplicate</button>
   <button class="nb warn" id="bDel" title="Delete"><span class="ic">🗑</span>Delete</button>
+  <button class="nb" id="bDups" title="Ctrl+Shift+D"><span class="ic">👥</span>Find Duplicates…</button>
   <button class="nb" id="bSort" title="Sort by Entry → Born → ID and renumber all IDs"><span class="ic">↕</span>Sort &amp; Renumber</button>
   <div class="grp">Options</div>
   <div class="langs"><span>Theme</span><div class="theme-pick" style="margin:0"><div class="seg" id="qTheme" style="display:flex;gap:4px"><button data-t="dark" title="Dark Theme">Dark</button><button data-t="light" title="Light Theme">Light</button></div></div></div>
+  <div class="langs"><span>Language</span><div id="qLang" style="display:flex;gap:4px"><button data-l="en" title="English">EN</button><button data-l="el" title="Ελληνικά">ΕΛ</button></div></div>
   <button class="nb" id="bAbout" title="F1"><span class="ic">ⓘ</span>About</button>
-  <div class="side-foot" id="fileChip"><span class="dot"></span><span id="fileName">No File Loaded</span></div>
+  <div class="side-foot" id="fileChip"><span class="dot"></span><span id="fileName" class="notrx">No File Loaded</span></div>
 </aside>
 <div class="main">
 
@@ -153,7 +183,7 @@
   <span class="hint">Double-Click Or Enter = Edit · Ctrl+N Add · Ctrl+S Save · Del Delete</span></div>
 
 </div></div>
-<div class="drop" id="drop">📂 Drop real_players.tsv Here</div>
+<div class="drop" id="drop">📂 Drop real_players.tsv Or A Table (XLSX, CSV) Here</div>
 <div class="modal-bg" id="modalBg"><div class="modal"><h3 id="mTitle"></h3><p id="mText"></p>
   <div class="row"><button class="ghost" id="mNo" data-cancel>Cancel</button><button class="red" id="mYes">Confirm</button></div></div></div>
 
@@ -172,8 +202,42 @@
   <div class="rv-foot"><span class="target" id="rvTarget"></span><button class="ghost" id="rvNo" data-cancel>Cancel</button><button class="primary" id="rvYes">💾 Save Changes</button></div>
 </div></div>
 
+<div class="modal-bg" id="impBg"><div class="modal review wide">
+  <header><h3>Import Players</h3><p id="imSub"></p><div class="chips" id="imChips"></div>
+    <div class="opts">
+      <label title="New players without any attribute get them from their position, CA and PA, like Auto Attributes in the player window. Off: they stay 0 and the game fills them in."><input type="checkbox" id="imAttrs" checked> <span>Make Missing Attributes</span></label>
+      <label title="The game does not have letters like Ł, ć or ő. On: they are written L, c, o. Off: such a player cannot be imported."><input type="checkbox" id="imLetters" checked> <span>Write Unknown Letters Plain</span></label>
+      <label title="Off: an empty cell leaves what the player has. On: an empty cell of names, nations and clubs empties the field."><input type="checkbox" id="imClear"> <span>Empty Cells Clear The Field</span></label>
+      <label title="For new players whose line has no Entry Year."><span>Entry Year When Missing</span> <input type="number" id="imEntry" min="2002" max="3000"></label>
+      <span class="unused" id="imUnused" hidden></span>
+    </div></header>
+  <div class="rv-body" id="imBody"></div>
+  <div class="rv-foot"><span class="target">Nothing is written to the file until you save. Undo takes the import back.</span><button class="ghost" id="imNo" data-cancel>Cancel</button><button class="primary" id="imYes">Import</button></div>
+</div></div>
+
+<div class="modal-bg" id="expBg"><div class="modal exp"><h3>Export Players</h3><p>Change them in Excel and bring them back with Import Players: every player is found again and only what you changed is updated.</p>
+  <fieldset><legend>Players</legend><div class="opts" id="exWhat">
+    <label><input type="radio" name="exw" value="all" checked> <span id="exAll"></span></label>
+    <label><input type="radio" name="exw" value="shown"> <span id="exShown"></span></label>
+    <label><input type="radio" name="exw" value="sel"> <span id="exSel"></span></label></div></fieldset>
+  <fieldset><legend>File</legend><div class="opts">
+    <label><input type="radio" name="exf" value="xlsx" checked> <span>Excel (.xlsx)</span></label>
+    <label><input type="radio" name="exf" value="csv"> <span>CSV (.csv)</span> <select id="exSep"><option value=";">Semicolon ;</option><option value=",">Comma ,</option></select></label></div></fieldset>
+  <div class="row"><button class="ghost" id="exNo" data-cancel>Cancel</button><button class="primary" id="exYes">Export…</button></div></div></div>
+
+<div class="modal-bg" id="dupBg"><div class="modal review wide">
+  <header><h3>Find Duplicates</h3><p id="duSub"></p><div class="chips" id="duChips"></div>
+    <div class="opts"><button class="sm" id="duAll">Keep The Fuller Row Of Every Certain Group</button><button class="sm" id="duForget">Forget "Not The Same" Answers</button></div></header>
+  <div class="rv-body" id="duBody"></div>
+  <div class="rv-foot"><span class="target">Nothing is written to the file until you save. Undo brings deleted players back.</span><button class="primary" id="duClose" data-cancel>Close</button></div>
+</div></div>
+
 <script src="model.js"></script>
 <script src="common.js"></script>
+<script src="duplicates.js"></script>
+<script src="transfer.js"></script>
+<script src="lang_el.js"></script>
+<script src="i18n.js"></script>
 <script src="titlecase.js"></script>
 <script src="longlist.js"></script>
 <script>
@@ -189,9 +253,10 @@ const NUMERIC = new Set(['id', 'entry', 'entry_ca', 'pa', 'attr_ca', 'max_ca']);
 
 let list = [], view = [], sel = new Set();
 let anchor = -1, cursor = -1, uidN = 0;
+let lostLines = 0;             // lines of the opened file that could not be read
 let filePath = null, fileName = '', dirty = false;
 let sortKey = null, sortDir = 1;
-const F = { q: '', year: '', nation: '', pos: '', ca: 0, pa: 0 };
+const F = { q: '', year: '', nation: '', pos: '', ca: 0, pa: 0, uids: null };   // uids: "Show In List" of the duplicates
 
 /* ---------- helpers ---------- */
 function setStatus(t, err) { $('statusText').textContent = t; $('statusBar').classList.toggle('err', !!err); }
@@ -199,7 +264,7 @@ function updateChip() {
   const c = $('fileChip');
   c.classList.toggle('dirty', dirty && !!fileName); c.classList.toggle('loaded', !dirty && !!fileName);
   $('fileName').textContent = fileName ? fileName + (dirty ? '  •  Unsaved Changes' : '') : 'No File Loaded';
-  document.title = `${dirty ? '● ' : ''}${fileName || 'Untitled'} – CM Real Players Editor`;
+  document.title = `${dirty ? '● ' : ''}${fileName && fileName !== 'Untitled' ? fileName : I18N.t('Untitled')} – CM Real Players Editor`;
   c.title = filePath || '';
 }
 function setDirty(v) { dirty = v; updateChip(); if (window.api) api.setDirty(v); }
@@ -220,10 +285,7 @@ function decorate(p) {
   p._s = `${p.id} ${p.first} ${p.second} ${p.common} ${p.nation} ${p.nation2} ${p.club} ${p.club_nation} ${p._born} ${p.entry}`.toLowerCase();
   return p;
 }
-function cleanPlayer(p) {
-  const o = {}; CM.FIELDS.forEach(k => o[k] = p[k]);
-  o.pos = [...p.pos]; o.attr = [...p.attr]; o.men = [...p.men]; return o;
-}
+const cleanPlayer = CM.cleanPlayer;
 const caClass = v => v >= 160 ? 'c4' : v >= 130 ? 'c3' : v >= 100 ? 'c2' : 'c1';
 const nextId = () => list.length ? Math.max(...list.map(p => p.id)) + 1 : 0;
 
@@ -255,7 +317,7 @@ function cmp(a, b) {
 function refresh() {
   const q = F.q.trim().toLowerCase();
   view = list.filter(p =>
-    (!F.year || String(p.entry) === F.year) && (!F.nation || p.nation === F.nation) &&
+    (!F.uids || F.uids.has(p._uid)) && (!F.year || String(p.entry) === F.year) && (!F.nation || p.nation === F.nation) &&
     (!F.pos || (F.pos === 'err' ? p._err.length > 0 : p.pos[+F.pos] >= 15)) &&
     p.entry_ca >= F.ca && p.pa >= F.pa && (!q || p._s.includes(q)));
   if (sortKey) view.sort(cmp);
@@ -285,8 +347,8 @@ function fillFilters() {
 function rowHtml(p, i) {
   const gk = CM.isGK(p);
   const bad = p._err.length > 0, tip = bad ? '⚠ ' + p._err.map(e => e[1]).join('\n⚠ ') : CM.fullName(p);
-  return `<div class="row${i % 2 ? ' alt' : ''}${sel.has(p._uid) ? ' sel' : ''}${bad ? ' bad' : ''}" data-u="${p._uid}" data-i="${i}">` +
-    `<div class="num">${p.id}</div><div class="nm" title="${esc(tip)}">${bad ? '⚠ ' : ''}${esc(p._name)}${p.common && CM.fullName(p) ? ` <span class="full">${esc(CM.fullName(p))}</span>` : ''}</div><div class="num">${esc(p._born)}</div>` +
+  return `<div class="row notr${i % 2 ? ' alt' : ''}${sel.has(p._uid) ? ' sel' : ''}${bad ? ' bad' : ''}" data-u="${p._uid}" data-i="${i}">` +
+    `<div class="num">${p.id}</div><div class="nm" title="${esc(tip)}">${bad ? '⚠ ' : ''}${esc(p._name)}${p.common && CM.fullName(p) ? ` <span class="full notr">${esc(CM.fullName(p))}</span>` : ''}</div><div class="num">${esc(p._born)}</div>` +
     `<div>${esc(p.nation)}</div><div>${esc(p.club)}</div><div>${esc(p.club_nation)}</div><div class="num">${p.entry}</div>` +
     `<div class="pos${gk ? ' gk' : ''}">${esc(p._pos)}</div>` +
     `<div><span class="ca ${caClass(p.entry_ca)}">${p.entry_ca}</span></div><div><span class="ca ${caClass(p.pa)}">${p.pa}</span></div>` +
@@ -333,6 +395,7 @@ $('rows').addEventListener('dblclick', e => { if (e.target.closest('.row')) edit
 function selectedPlayers() { return view.filter(p => sel.has(p._uid)); }
 function updateButtons() {
   const n = sel.size;
+  $('bExport').disabled = $('bDups').disabled = !list.length; $('bUndo').disabled = !undoStack.length; $('bRedo').disabled = !redoStack.length;
   $('bEdit').disabled = n !== 1; $('bDup').disabled = n !== 1; $('bDel').disabled = n < 1;
   $('cSel').textContent = n;
   pushMenuState();
@@ -342,17 +405,41 @@ let lastMenuState = '';
 function pushMenuState() {
   if (!window.api || !api.setMenuState) return;
   const n = sel.size, has = list.length > 0;
-  const st = { save: has, saveAs: has, edit: n === 1, dup: n === 1, del: n > 0, sort: has, selAll: view.length > 0 };
+  const st = { save: has, saveAs: has, edit: n === 1, dup: n === 1, del: n > 0, sort: has, selAll: view.length > 0, export: has, dups: has, undo: undoStack.length > 0, redo: redoStack.length > 0 };
   const k = JSON.stringify(st); if (k === lastMenuState) return; lastMenuState = k;
   api.setMenuState(st);
 }
 
 
+/* ---------- undo / redo: every change of the list. A changed player is always a new object, so keeping the list itself is enough ---------- */
+const undoStack = [], redoStack = [], UNDO_MAX = 50;
+const stateNow = label => ({ label, list: [...list], ids: list.map(p => p.id) });
+function remember(label) { undoStack.push(stateNow(label)); if (undoStack.length > UNDO_MAX) undoStack.shift(); redoStack.length = 0; }
+function forgetUndo() { undoStack.length = redoStack.length = 0; }
+/* the open player windows show the old values: they close first, unless one holds unsaved edits */
+async function closeEditorsFirst() {
+  if (await api.dirtyEditors()) { await confirmBox('Player Windows Are Open', 'Save or close the open player windows with unsaved edits first.', 'OK', true); return false; }
+  api.closeEditors(); return true;
+}
+async function stepUndo(from, to, word) {
+  if (!from.length || !await closeEditorsFirst()) return;
+  const s = from.pop(); to.push(stateNow(s.label));
+  list = s.list; list.forEach((p, i) => { p.id = s.ids[i]; decorate(p); });
+  setDirty(!isSaved()); fillFilters(); refresh();
+  setStatus(`${word}: ${s.label}.`);
+}
+const undo = () => stepUndo(undoStack, redoStack, 'Undone'), redo = () => stepUndo(redoStack, undoStack, 'Redone');
+/* a new list after an import or the removal of duplicates */
+function replaceList(next, label, chosen) {
+  remember(label); list = next; list.forEach(decorate);
+  if (!fileName) fileName = 'Untitled';
+  setDirty(!isSaved()); fillFilters(); sel = new Set(chosen || []); anchor = cursor = -1; refresh();
+}
+
 /* ---------- change tracking (baseline = what is currently on disk) ---------- */
-const FIELD_LABELS = { id: 'ID', entry: 'Entry Year', first: 'First Name', second: 'Second Name', common: 'Common Name', born: 'Date of Birth',
-  nation: 'Nation', nation2: 'Second Nation', club: 'Club', club_nation: 'Club Nation', entry_ca: 'Entry CA', pa: 'PA', attr_ca: 'Attr CA', max_ca: 'Max CA' };
 let baseline = new Map();
 function snapshot() { baseline = new Map(list.map(p => [p._uid, JSON.stringify(cleanPlayer(p))])); }
+const isSaved = () => list.length === baseline.size && list.every(p => baseline.get(p._uid) === JSON.stringify(cleanPlayer(p)));
 function computeChanges() {
   // Simulate exactly what Save does: sort by Entry → Born → ID, then renumber IDs
   const sorted = [...list].sort(saveOrder);
@@ -361,10 +448,7 @@ function computeChanges() {
     seen.add(p._uid);
     const cur = cleanPlayer(p); cur.id = idx;
     if (!baseline.has(p._uid)) { added.push(cur); return; }
-    const old = JSON.parse(baseline.get(p._uid)), diffs = [];
-    CM.FIELDS.forEach(k => { if (k !== 'id' && String(old[k]) !== String(cur[k])) diffs.push(k === 'born' ? [FIELD_LABELS[k], CM.dispDate(old[k]), CM.dispDate(cur[k])] : [FIELD_LABELS[k], old[k], cur[k]]); });
-    [['pos', 'Position', CM.POS_L], ['attr', 'Attribute', CM.ATT_L], ['men', 'Mental', CM.MEN_L]].forEach(([key, lbl, names]) =>
-      old[key].forEach((v, i) => { if (v !== cur[key][i]) diffs.push([`${lbl} · ${names[i]}`, v, cur[key][i]]); }));
+    const old = JSON.parse(baseline.get(p._uid)), diffs = CM.diffPlayers(old, cur);
     if (old.id !== cur.id) renumbered++;
     if (diffs.length) modified.push({ old, cur, diffs });
   });
@@ -374,7 +458,7 @@ function computeChanges() {
 function reviewChanges(ch, target) {
   return new Promise(res => {
     const v = x => (x === '' || x == null) ? '<i>(empty)</i>' : esc(x);
-    const line = o => `<span class="nm">${esc(CM.dispName(o))}</span><span class="sub">#${o.id} · ${o.entry} · ${esc(o.nation)}${o.club ? ' · ' + esc(o.club) : ''} · CA ${o.entry_ca} / PA ${o.pa}</span>`;
+    const line = o => `<span class="nm notr">${esc(CM.dispName(o))}</span><span class="sub notr">#${o.id} · ${o.entry} · ${esc(o.nation)}${o.club ? ' · ' + esc(o.club) : ''} · CA ${o.entry_ca} / PA ${o.pa}</span>`;
     const box = $('rvBody'); box.replaceChildren();
     const node = h => { const t = document.createElement('template'); t.innerHTML = h; return t.content.firstElementChild; };
     const section = (cls, title, rows, html) => {
@@ -386,11 +470,11 @@ function reviewChanges(ch, target) {
     const opened = new Set(ch.modified.length <= 4 ? ch.modified.keys() : []);   // the open ones stay open while scrolling
     section('add', '＋ Added', ch.added, o => `<div class="rv-item"><div class="sum">${line(o)}</div></div>`);
     section('mod', '✎ Modified', ch.modified, (m, i) => `<details class="rv-item" data-i="${i}"${opened.has(i) ? ' open' : ''}><summary>${line(m.cur)}<span class="cnt">${m.diffs.length} change${m.diffs.length > 1 ? 's' : ''}</span></summary>` +
-      `<div class="rv-diffs">${m.diffs.map(([k, o, n]) => `<span class="k">${esc(k)}</span><span><span class="o">${v(o)}</span><span class="arrow">→</span><span class="n">${v(n)}</span></span>`).join('')}</div></details>`);
+      `<div class="rv-diffs">${m.diffs.map(([k, o, n]) => `<span class="k">${esc(k)}</span><span class="notr"><span class="o">${v(o)}</span><span class="arrow">→</span><span class="n">${v(n)}</span></span>`).join('')}</div></details>`);
     section('rem', '− Removed', ch.removed, o => `<div class="rv-item"><div class="sum">${line(o)}</div></div>`);
     if (!box.children.length) box.innerHTML = '<div class="rv-more">Only ID renumbering will be applied.</div>';
     box.onclick = e => { const d = e.target.closest('summary')?.parentElement; if (d) { const i = Number(d.dataset.i); if (d.open) opened.delete(i); else opened.add(i); } };
-    $('rvSub').textContent = `The following changes will be written to ${target}.`;
+    $('rvSub').textContent = `The following changes will be written to ${target}.` + (lostLines ? ` ${lostLines} malformed line${lostLines > 1 ? 's' : ''} of the opened file could not be read and will not be in it.` : '');
     $('rvTarget').textContent = ch.renumbered ? `ℹ ${ch.renumbered} player${ch.renumbered > 1 ? 's' : ''} will get a new ID (file is re-sorted by Entry → Born → ID)` : '';
     $('rvChips').innerHTML =
       (ch.added.length ? `<span class="chip add">＋ ${ch.added.length} added</span>` : '') +
@@ -405,13 +489,15 @@ function reviewChanges(ch, target) {
 
 /* ---------- file I/O ---------- */
 function loadBytes(u8, name, path) {
-  const { players, skipped, badDates, version } = CM.parseTsv(u8);
+  const { players, skipped, badDates, badBytes, version } = CM.parseTsv(u8);
+  lostLines = skipped; forgetUndo(); F.uids = null;
   api.closeEditors();   // the open player windows belong to the file that was open before
   list = players.map(decorate); sel.clear(); anchor = cursor = -1;
   filePath = path || null; fileName = name; sortKey = null; paintHeader();
   snapshot(); fillFilters(); setDirty(false); refresh(); $('grid').scrollTop = 0; renderRows();
   const warn = [];
   if (skipped) warn.push(`${skipped} malformed line${skipped > 1 ? 's' : ''} skipped`);
+  if (badBytes) warn.push(`${badBytes} player${badBytes > 1 ? 's have' : ' has'} position or attribute values outside 0–20, corrected here`);
   const nBad = list.filter(p => p._err.length).length;
   if (nBad) warn.push(`${nBad} player${nBad > 1 ? 's have' : ' has'} problems the game would reject (Type → ⚠ With Problems)`);
   if (version !== null && version !== CM.FILE_VERSION) warn.push(`file format version ${version}, this editor expects ${CM.FILE_VERSION}`);
@@ -430,11 +516,12 @@ async function openFile() {
   checkCompanions(r.path);
 }
 /* The game needs real_player_clubs.tsv and real_player_nations.tsv in the same folder, or no real player joins */
-let extraNations = [], missingWarned = '';
+let extraNations = [], extraClubs = [], missingWarned = '';
 async function checkCompanions(path, afterSave) {
   if (!window.api || !path) return;
   const c = await api.companions(path); if (!c) return;
   const rows = c.nations ? CM.parseNations(c.nations) : null;
+  extraClubs = (c.clubs && CM.parseClubs(c.clubs)) || [];
   extraNations = rows || []; CM.setExtraNations(extraNations);
   list.forEach(decorate); refresh(); renderRows();
   const miss = [];
@@ -469,13 +556,14 @@ async function saveFile(asNew) {
   const r = await api.saveFile({ data: CM.buildTsv(out), path: target });
   if (!r) return setStatus('Save cancelled.');
   if (r.error) return setStatus('Could not save: ' + r.error, true);
-  sortList(true);
+  sortList(true); lostLines = 0;
   filePath = r.path; fileName = r.name; snapshot(); setDirty(false);
   setStatus(`Saved ${list.length} players to ${r.path} (ANSI / Unix LF).`);
   checkCompanions(r.path, true);
 }
 const saveOrder = (a, b) => (a.entry - b.entry) || String(a.born).localeCompare(String(b.born)) || (a.id - b.id);
 function sortList(silent) {
+  if (!silent) remember('Sort & Renumber');
   list.sort(saveOrder);
   list.forEach((p, i) => { p.id = i; decorate(p); });
   setDirty(true); refresh();
@@ -483,7 +571,7 @@ function sortList(silent) {
 }
 
 function showProblems() {
-  Object.assign(F, { q: '', year: '', nation: '', pos: 'err', ca: 0, pa: 0 });
+  Object.assign(F, { q: '', year: '', nation: '', pos: 'err', ca: 0, pa: 0, uids: null });
   $('qSearch').value = ''; $('qYear').value = ''; $('qNation').value = ''; $('qPos').value = 'err'; $('qCA').value = ''; $('qPA').value = '';
   refresh(); $('grid').scrollTop = 0; renderRows();
 }
@@ -510,8 +598,8 @@ function duplicateSelected() {
 async function deleteSelected() {
   const ps = selectedPlayers(); if (!ps.length) return;
   const what = ps.length === 1 ? `"${ps[0]._name}"` : `${ps.length} selected players`;
-  if (!await confirmBox('Delete Player' + (ps.length > 1 ? 's' : '') + '?', `${what} will be removed from the list. This cannot be undone.`, 'Delete')) return;
-  const del = new Set(ps.map(p => p._uid));
+  if (!await confirmBox('Delete Player' + (ps.length > 1 ? 's' : '') + '?', `${what} will be removed from the list. Undo (Ctrl+Z) brings ${ps.length === 1 ? 'the player' : 'them'} back.`, 'Delete')) return;
+  const del = new Set(ps.map(p => p._uid)); remember('Delete');
   list = list.filter(p => !del.has(p._uid)); sel.clear(); anchor = cursor = -1;
   fillFilters(); setDirty(true); refresh();
   setStatus(`Deleted ${ps.length} player${ps.length > 1 ? 's' : ''}.`);
@@ -519,7 +607,7 @@ async function deleteSelected() {
 if (window.api) api.onPlayerSaved(({ uid, player }) => {
   player._uid = uid; decorate(player);
   const i = list.findIndex(x => x._uid === uid);
-  const isNewOne = i < 0;
+  const isNewOne = i < 0; remember(isNewOne ? 'Add Player' : 'Edit Player');
   if (!isNewOne) list[i] = player; else list.push(player);
   if (!fileName) { fileName = 'Untitled'; }
   setDirty(true); fillFilters(); sel = new Set([uid]); refresh();
@@ -533,6 +621,7 @@ buildHeader(); paintHeader(); refresh(); updateChip();
 $('bOpen').onclick = openFile; $('bSave').onclick = () => saveFile(false); $('bSaveAs').onclick = () => saveFile(true);
 $('bAdd').onclick = addPlayer; $('bEdit').onclick = editSelected; $('bDup').onclick = duplicateSelected;
 api.version().then(v => { $('aboutVersion').textContent = 'Version ' + v; });
+$('bImport').onclick = () => importPlayers(); $('bExport').onclick = () => exportPlayers(); $('bDups').onclick = () => findDups(); $('bUndo').onclick = undo; $('bRedo').onclick = redo;
 $('bAbout').onclick = () => { $('aboutBg').classList.add('show'); $('aboutOk').focus(); };
 $('aboutRepo').onclick = e => { e.preventDefault(); api.openLink('https://github.com/Executor21/CM-Real-Players-Editor'); };
 $('aboutOk').addEventListener('click', () => $('aboutBg').classList.remove('show'));
@@ -547,6 +636,10 @@ $('qPA').oninput = e => { F.pa = parseInt(e.target.value, 10) || 0; refresh(); }
 $('cProbWrap').onclick = showProblems;
 function paintTheme() { const t = CM.getTheme(); document.querySelectorAll('#qTheme button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); }
 document.querySelectorAll('#qTheme button').forEach(b => b.onclick = () => { CM.setTheme(b.dataset.t); paintTheme(); });
+function paintLang() { document.querySelectorAll('#qLang button').forEach(b => b.classList.toggle('on', b.dataset.l === I18N.lang())); }
+function setLang(l) { I18N.set(l); api.setLang(l); paintLang(); updateChip(); }
+document.querySelectorAll('#qLang button').forEach(b => b.onclick = () => setLang(b.dataset.l));
+setLang(I18N.lang());
 CM.setTheme(CM.getTheme()); paintTheme();   // tell the main process, for the background of new windows
 // The main process asks before the window closes with unsaved work
 let closeAsked = false;
@@ -560,7 +653,7 @@ api.onConfirmClose(async ({ mainDirty, editors }) => {
   if (ok) api.closeConfirmed();
 });
 $('bReset').onclick = () => {
-  Object.assign(F, { q: '', year: '', nation: '', pos: '', ca: 0, pa: 0 });
+  Object.assign(F, { q: '', year: '', nation: '', pos: '', ca: 0, pa: 0, uids: null });
   $('qSearch').value = ''; $('qYear').value = ''; $('qNation').value = ''; $('qPos').value = ''; $('qCA').value = ''; $('qPA').value = ''; refresh();
 };
 
@@ -582,6 +675,14 @@ if (window.api && api.onMenu) api.onMenu(a => {
     case 'resetFilters': $('bReset').click(); break;
     case 'themeDark': CM.setTheme('dark'); paintTheme(); break;
     case 'themeLight': CM.setTheme('light'); paintTheme(); break;
+    case 'import': importPlayers(); break;
+    case 'export': exportPlayers(); break;
+    case 'template': saveTemplate(); break;
+    case 'dups': findDups(); break;
+    case 'undo': undo(); break;
+    case 'redo': redo(); break;
+    case 'langEn': setLang('en'); break;
+    case 'langEl': setLang('el'); break;
     case 'about': $('bAbout').click(); break;
   }
 });
@@ -597,6 +698,10 @@ document.addEventListener('keydown', e => {
   if (ctrl && k === 'o') { e.preventDefault(); openFile(); return; }
   if (ctrl && k === 'n') { e.preventDefault(); addPlayer(); return; }
   if (ctrl && k === 'f') { e.preventDefault(); $('qSearch').focus(); $('qSearch').select(); return; }
+  if (ctrl && k === 'i') { e.preventDefault(); importPlayers(); return; }
+  if (ctrl && k === 'e') { e.preventDefault(); exportPlayers(); return; }
+  if (ctrl && k === 'd' && e.shiftKey) { e.preventDefault(); findDups(); return; }
+  if (ctrl && (k === 'z' || k === 'y') && !inField) { e.preventDefault(); (k === 'y' || e.shiftKey ? redo : undo)(); return; }
   if (ctrl && k === 'd' && !inField) { e.preventDefault(); duplicateSelected(); return; }
   if (inField) { if (e.key === 'Escape') { document.activeElement.blur(); $('grid').focus(); } return; }
   if (ctrl && k === 'a') { e.preventDefault(); view.forEach(p => sel.add(p._uid)); paintSelection(); updateButtons(); return; }
@@ -608,7 +713,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Delete') { e.preventDefault(); deleteSelected(); }
 });
 
-/* Drag & drop of a .tsv file */
+/* Drag & drop of a .tsv file, or of a table to import */
 let depth = 0;
 window.addEventListener('dragenter', e => { e.preventDefault(); depth++; $('drop').classList.add('show'); });
 window.addEventListener('dragleave', e => { e.preventDefault(); if (--depth <= 0) { depth = 0; $('drop').classList.remove('show'); } });
@@ -616,6 +721,8 @@ window.addEventListener('dragover', e => e.preventDefault());
 window.addEventListener('drop', async e => {
   e.preventDefault(); depth = 0; $('drop').classList.remove('show');
   const f = e.dataTransfer.files[0]; if (!f) return;
+  if (document.querySelector('.modal-bg.show')) return;
+  if (/\.(csv|xlsx|xls)$/i.test(f.name)) { importPlayers(api.getPathForFile(f)); return; }
   if (!await mayDiscard()) return;
   const buf = new Uint8Array(await f.arrayBuffer());
   const path = window.api ? api.getPathForFile(f) : null;
@@ -623,5 +730,6 @@ window.addEventListener('drop', async e => {
   checkCompanions(path);
 });
 </script>
+<script src="panels.js"></script>
 </body>
 </html>

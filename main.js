@@ -1,6 +1,8 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const tables = require('./tables.js');
+const EL = require('./lang_el.js');
 
 const APP_NAME = 'CM Real Players Editor';
 app.setName(APP_NAME);
@@ -17,6 +19,8 @@ let mainDirty = false;
 let quitting = false;           // main window confirmed exit -> child editors close without asking again
 let allowMainClose = false;     // the in-app "unsaved work" dialog said yes
 let theme = 'dark';
+let lang = 'en';
+const T = s => (lang === 'el' && EL.text[s]) || s;
 const BG = { dark: '#0f1626', light: '#f2f5fa' };
 const editors = new Map();      // webContents.id -> { init, parentId, dirty }
 const editorByUid = new Map();  // player uid -> BrowserWindow
@@ -45,8 +49,8 @@ function createMain() {
 ipcMain.handle('open-file', async (e) => {
   const win = BrowserWindow.fromWebContents(e.sender);
   const r = await dialog.showOpenDialog(win, {
-    title: 'Open real_players.tsv', properties: ['openFile'],
-    filters: [{ name: 'Real players (*.tsv, *.txt)', extensions: ['tsv', 'txt'] }, { name: 'All files', extensions: ['*'] }]
+    title: T('Open real_players.tsv'), properties: ['openFile'],
+    filters: [{ name: T('Real players') + ' (*.tsv, *.txt)', extensions: ['tsv', 'txt'] }, { name: T('All files'), extensions: ['*'] }]
   });
   if (r.canceled || !r.filePaths.length) return null;
   try {
@@ -58,8 +62,8 @@ ipcMain.handle('open-file', async (e) => {
 /* The game reads real_players.tsv only together with real_player_clubs.tsv and real_player_nations.tsv from the same
    folder (Bosman real_players.c load_list): if one of them is missing, no real player joins. */
 function companions(file) {
-  const dir = path.dirname(file), out = { dir, clubs: false, nations: null };
-  try { out.clubs = fs.statSync(path.join(dir, 'real_player_clubs.tsv')).isFile(); } catch {}
+  const dir = path.dirname(file), out = { dir, clubs: null, nations: null };
+  try { out.clubs = new Uint8Array(fs.readFileSync(path.join(dir, 'real_player_clubs.tsv'))); } catch {}
   try { out.nations = new Uint8Array(fs.readFileSync(path.join(dir, 'real_player_nations.tsv'))); } catch {}
   return out;
 }
@@ -68,8 +72,8 @@ ipcMain.handle('companions', (_e, file) => (file ? companions(String(file)) : nu
 ipcMain.handle('pick-save-path', async (e, suggestedName) => {
   const win = BrowserWindow.fromWebContents(e.sender);
   const r = await dialog.showSaveDialog(win, {
-    title: 'Save real_players.tsv', defaultPath: suggestedName || 'real_players.tsv',
-    filters: [{ name: 'Real players (*.tsv)', extensions: ['tsv'] }, { name: 'All files', extensions: ['*'] }]
+    title: T('Save real_players.tsv'), defaultPath: suggestedName || 'real_players.tsv',
+    filters: [{ name: T('Real players') + ' (*.tsv)', extensions: ['tsv'] }, { name: T('All files'), extensions: ['*'] }]
   });
   return (r.canceled || !r.filePath) ? null : r.filePath;
 });
@@ -84,6 +88,29 @@ ipcMain.handle('save-file', async (_e, { data, path: target }) => {
   } catch (err) { return { error: String(err.message || err) }; }
 });
 
+/* ---- tables: import and export of players ---- */
+async function readTable(file) {
+  try { return { path: file, name: tables.nameOf(file), ...(await tables.readTable(file)) }; } catch (err) { return { error: String(err.message || err), name: tables.nameOf(file) }; }
+}
+ipcMain.handle('open-table', async (e) => {
+  const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+    title: T('Import Players'), properties: ['openFile'],
+    filters: [{ name: T('Tables') + ' (*.xlsx, *.csv, *.tsv)', extensions: ['xlsx', 'csv', 'tsv', 'txt'] }, { name: T('All files'), extensions: ['*'] }]
+  });
+  return r.canceled || !r.filePaths.length ? null : readTable(r.filePaths[0]);
+});
+ipcMain.handle('read-table', (_e, file) => readTable(String(file)));
+ipcMain.handle('save-table', async (e, { name, title, format, table, help, text }) => {
+  const xlsx = format === 'xlsx';
+  const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
+    title: T(title), defaultPath: name, filters: [xlsx ? { name: 'Excel (*.xlsx)', extensions: ['xlsx'] } : { name: 'CSV (*.csv)', extensions: ['csv'] }]
+  });
+  if (r.canceled || !r.filePath) return null;
+  const ext = xlsx ? '.xlsx' : '.csv', file = r.filePath.toLowerCase().endsWith(ext) ? r.filePath : r.filePath + ext;
+  try { if (xlsx) await tables.writeXlsx(file, table, help); else tables.writeText(file, text); return { path: file }; }
+  catch (err) { return { error: /EBUSY|EPERM|EACCES/.test(err.code || '') ? T('The file is open in another program, or this folder cannot be written.') : String(err.message || err) }; }
+});
+
 ipcMain.on('set-dirty', (_e, v) => { mainDirty = !!v; });
 
 ipcMain.handle('open-editor', (e, init) => {
@@ -92,7 +119,7 @@ ipcMain.handle('open-editor', (e, init) => {
   if (existing && !existing.isDestroyed()) { if (existing.isMinimized()) existing.restore(); existing.focus(); return true; }
   const w = new BrowserWindow({
     parent, width: 740, height: 660, minWidth: 680, minHeight: 580, backgroundColor: BG[theme] || BG.dark,
-    title: init.isNew ? 'Add Player' : 'Edit Player', icon: ICON, autoHideMenuBar: true, webPreferences: WEBPREFS
+    title: T(init.isNew ? 'Add Player' : 'Edit Player'), icon: ICON, autoHideMenuBar: true, webPreferences: WEBPREFS
   });
   w.setMenu(null);
   const wcId = w.webContents.id;
@@ -145,19 +172,26 @@ ipcMain.on('set-theme', (_e, t) => {
 
 /* Menu bar of the main window (player windows have none). The shortcuts are shown in the menu but handled by the
    window itself (registerAccelerator: false), so they keep working exactly as before, e.g. Delete inside a text field. */
-const MENU_ITEMS = ['save', 'saveAs', 'edit', 'dup', 'del', 'sort', 'selAll'];
+const MENU_ITEMS = ['export', 'undo', 'redo', 'dups', 'save', 'saveAs', 'edit', 'dup', 'del', 'sort', 'selAll'];
 function sendMenu(action) { if (mainWin && !mainWin.isDestroyed()) { mainWin.webContents.send('menu', action); } }
 function buildMenu() {
-  const it = (id, label, accel, extra) => ({ id, label, accelerator: accel || undefined, registerAccelerator: false, click: () => sendMenu(id), ...extra });
+  const it = (id, label, accel, extra) => ({ id, label: T(label), accelerator: accel || undefined, registerAccelerator: false, click: () => sendMenu(id), ...extra });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: '&File', submenu: [
+    { label: T('&File'), submenu: [
       it('open', '&Open…', 'CmdOrCtrl+O'),
       it('save', '&Save', 'CmdOrCtrl+S', { enabled: false }),
       it('saveAs', 'Save &As…', 'CmdOrCtrl+Shift+S', { enabled: false }),
       { type: 'separator' },
-      { label: 'E&xit', click: () => { if (mainWin && !mainWin.isDestroyed()) mainWin.close(); else app.quit(); } }
+      it('import', '&Import Players…', 'CmdOrCtrl+I'),
+      it('export', '&Export Players…', 'CmdOrCtrl+E', { enabled: false }),
+      it('template', 'Save Import &Template…'),
+      { type: 'separator' },
+      { label: T('E&xit'), click: () => { if (mainWin && !mainWin.isDestroyed()) mainWin.close(); else app.quit(); } }
     ] },
-    { label: '&Edit', submenu: [
+    { label: T('&Edit'), submenu: [
+      it('undo', '&Undo', 'CmdOrCtrl+Z', { enabled: false }),
+      it('redo', '&Redo', 'CmdOrCtrl+Y', { enabled: false }),
+      { type: 'separator' },
       it('add', '&Add Player…', 'CmdOrCtrl+N'),
       it('edit', '&Edit Player…', 'Enter', { enabled: false }),
       it('dup', '&Duplicate Player…', 'CmdOrCtrl+D', { enabled: false }),
@@ -166,16 +200,20 @@ function buildMenu() {
       it('selAll', 'Select A&ll', 'CmdOrCtrl+A', { enabled: false }),
       it('find', '&Find…', 'CmdOrCtrl+F'),
       { type: 'separator' },
+      it('dups', 'Find Du&plicates…', 'CmdOrCtrl+Shift+D', { enabled: false }),
       it('sort', '&Sort && Renumber', null, { enabled: false })
     ] },
-    { label: '&View', submenu: [
+    { label: T('&View'), submenu: [
       it('problems', 'Only Players With &Problems'),
       it('resetFilters', '&Reset Filters'),
       { type: 'separator' },
       it('themeDark', '&Dark Theme', null, { type: 'radio', checked: theme === 'dark' }),
-      it('themeLight', '&Light Theme', null, { type: 'radio', checked: theme === 'light' })
+      it('themeLight', '&Light Theme', null, { type: 'radio', checked: theme === 'light' }),
+      { type: 'separator' },
+      it('langEn', 'English', null, { type: 'radio', checked: lang === 'en' }),
+      it('langEl', 'Ελληνικά', null, { type: 'radio', checked: lang === 'el' })
     ] },
-    { label: '&Help', submenu: [
+    { label: T('&Help'), submenu: [
       it('about', '&About CM Real Players Editor', 'F1')
     ] }
   ]));
@@ -185,7 +223,9 @@ function setMenuState(st) {
   for (const id of MENU_ITEMS) { const mi = m.getMenuItemById(id); if (mi) mi.enabled = !!st[id]; }
 }
 ipcMain.on('open-link', (_e, u) => { if (/^https:\/\/github\.com\/Executor21\//.test(String(u))) shell.openExternal(String(u)); });
-ipcMain.on('menu-state', (_e, st) => setMenuState(st));
+let menuState = null;
+ipcMain.on('menu-state', (_e, st) => { menuState = st; setMenuState(st); });
+ipcMain.on('set-lang', (_e, l) => { const v = l === 'el' ? 'el' : 'en'; if (v === lang) return; lang = v; buildMenu(); setMenuState(menuState); });
 
 app.whenReady().then(() => { buildMenu(); createMain(); });
 app.on('window-all-closed', () => app.quit());

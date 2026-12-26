@@ -40,6 +40,8 @@
     for (let i = 0; i < len; i++) { const v = parseInt(c.substr(i * 2, 2), 16); r.push(isNaN(v) ? 0 : Math.max(0, Math.min(20, v))); }
     return r;
   }
+  /* the same bytes the game reads: 0-20, lower case hex, exact length. false = the editor has to change them */
+  function hexIsClean(hex, len) { return hex.length === len * 2 && /^[0-9a-f]*$/.test(hex) && !/[2-9a-f][0-9a-f]|1[5-9a-f]/.test(hex.replace(/(..)/g, '$1 ')); }
   const arrToHex = a => a.map(v => Math.max(0, Math.min(20, parseInt(v, 10) || 0)).toString(16).padStart(2, '0')).join('');
 
   /* ---- numbers: only fall back to the default when the value is missing / not a number (0 stays 0) ---- */
@@ -68,13 +70,14 @@
   const FILE_VERSION = 1;
   function parseTsv(u8) {
     const lines = bytesToAnsi(u8).replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter(x => x.length > 0);
-    const players = []; let skipped = 0, badDates = 0, version = null;
+    const players = []; let skipped = 0, badDates = 0, badBytes = 0, version = null;
     for (const line of lines) {
       if (line.startsWith('#bosman-real-players')) { version = intOr(line.split('\t')[1], null); continue; }
       if (line.startsWith('id\tentry\t')) continue;
       const c = line.split('\t');
       if (c.length !== 17) { skipped++; continue; }
       const iso = toIsoDate(c[5]); if (!iso) badDates++;
+      if (!hexIsClean(c[14], 12) || !hexIsClean(c[15], 42) || !hexIsClean(c[16], 8)) badBytes++;
       players.push({
         id: intOr(c[0], 0), entry: intOr(c[1], 0),
         first: c[2], second: c[3], common: c[4], born: iso || c[5], nation: c[6], nation2: c[7], club: c[8], club_nation: c[9],
@@ -82,7 +85,7 @@
         pos: hexToArr(c[14], 12), attr: hexToArr(c[15], 42), men: hexToArr(c[16], 8)
       });
     }
-    return { players, skipped, badDates, version };
+    return { players, skipped, badDates, badBytes, version };
   }
   function buildTsv(list) {
     const h1 = `#bosman-real-players\t${FILE_VERSION}\t${list.length}`;
@@ -117,6 +120,17 @@
     for (let i = 2; i < lines.length && out.length < n; i++) {
       const c = lines[i].split('\t'); if (c.length !== 2) return null;
       out.push({ nation: c[0], other: c[1] });
+    }
+    return out.length === n ? out : null;
+  }
+  /* real_player_clubs.tsv: "#bosman-real-player-clubs\t1\t<count>", "club\tclub_nation\tother_names" ("|" between them). null if not that file */
+  function parseClubs(u8) {
+    const lines = bytesToAnsi(u8).replace(/\r/g, '').split('\n');
+    if (!/^#bosman-real-player-clubs\t/.test(lines[0] || '') || lines[1] !== 'club\tclub_nation\tother_names') return null;
+    const n = parseInt(lines[0].split('\t')[2], 10), out = [];
+    for (let i = 2; i < lines.length && out.length < n; i++) {
+      const c = lines[i].split('\t'); if (c.length !== 3) return null;
+      out.push({ club: c[0], nation: c[1], others: c[2].split('|').filter(Boolean) });
     }
     return out.length === n ? out : null;
   }
@@ -161,6 +175,19 @@
     return { errors, warnings };
   }
 
+  /* ---- what differs between two versions of a player: [[label, old, new], …] (the ID is left out) ---- */
+  function cleanPlayer(p) {
+    const o = {}; FIELDS.forEach(k => o[k] = p[k]);
+    o.pos = [...p.pos]; o.attr = [...p.attr]; o.men = [...p.men]; return o;
+  }
+  function diffPlayers(old, cur) {
+    const diffs = [];
+    FIELDS.forEach(k => { if (k !== 'id' && String(old[k]) !== String(cur[k])) diffs.push(k === 'born' ? [LABELS[k], dispDate(old[k]), dispDate(cur[k])] : [LABELS[k], old[k], cur[k]]); });
+    [['pos', 'Position', POS_L], ['attr', 'Attribute', ATT_L], ['men', 'Mental', MEN_L]].forEach(([key, lbl, names]) =>
+      old[key].forEach((v, i) => { if (v !== cur[key][i]) diffs.push([`${lbl} · ${names[i]}`, v, cur[key][i]]); }));
+    return diffs;
+  }
+
   /* ---- theme: shared by all windows (localStorage is shared, the 'storage' event updates the other windows) ---- */
   const THEMES = ['dark', 'light'];   // the colours of CM Database Tool
   function getTheme() { try { const t = localStorage.getItem('rpe-theme'); return THEMES.includes(t) ? t : 'dark'; } catch { return 'dark'; } }
@@ -196,5 +223,5 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   g.CM = { POS_L, POS_S, MEN_L, ATT_L, ATT_GROUPS, ATT_IDX, FIELDS, FILE_VERSION, bytesToAnsi, ansiToBytes, hexToArr, arrToHex,
-           parseTsv, buildTsv, LABELS, foldName, parseNations, setExtraNations, getTheme, setTheme, NAME_MAX, playerProblems, isGK, dispName, fullName, initials, posSummary, esc, intOr, toIsoDate, dispDate };
+           parseTsv, buildTsv, LABELS, foldName, parseNations, parseClubs, setExtraNations, cleanPlayer, diffPlayers, hexIsClean, isCp1252: ch => ch.length === 1 && REV[ch.charCodeAt(0)] !== undefined, getTheme, setTheme, NAME_MAX, playerProblems, isGK, dispName, fullName, initials, posSummary, esc, intOr, toIsoDate, dispDate };
 })(window);
